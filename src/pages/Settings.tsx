@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useApp } from '../App'
 import { fmt } from '../lib/dates'
-import { audit, must, saveSettings, sb, selectAll } from '../lib/db'
+import { audit, configured, must, saveSettings, sb, selectAll } from '../lib/db'
+import { exportLocal, importLocal } from '../lib/local'
 import type { Settings } from '../lib/settings'
 import type { Role } from '../lib/types'
 import { Field } from '../ui'
@@ -85,20 +86,29 @@ export default function SettingsPage() {
             </div>
             <button className="btn primary" onClick={save}>Save settings</button>
           </section>
-          <Users />
+          {configured && <Users />}
           <section className="card stack">
             <h2>Data</h2>
+            {!configured && <>
+              <div className="banner">Local mode: all data is saved in <b>this browser on this device only</b>. Clearing browser data deletes it. Download a backup after each session.</div>
+              <div className="row">
+                <button className="btn primary" onClick={downloadBackup}>Download backup</button>
+                <label className="btn">Restore backup<input type="file" accept=".json" hidden onChange={e => e.target.files?.[0] && restoreBackup(e.target.files[0])} /></label>
+              </div>
+            </>}
             <p className="small muted">Download every table as one workbook (contains personal data; keep it safe). PLYN is never locked in.</p>
             <button className="btn" onClick={() => run(fullExport)}>Full export (.xlsx)</button>
           </section>
         </>
       )}
 
-      <section className="card">
-        <h2>Account</h2>
-        <p className="small">Signed in as {me.email} ({me.role === 'viewer' ? 'Viewer' : me.role === 'admin' ? 'Admin' : 'VM Member'}).</p>
-        <button className="btn" onClick={() => sb.auth.signOut()}>Sign out</button>
-      </section>
+      {configured && (
+        <section className="card">
+          <h2>Account</h2>
+          <p className="small">Signed in as {me.email} ({me.role === 'viewer' ? 'Viewer' : me.role === 'admin' ? 'Admin' : 'VM Member'}).</p>
+          <button className="btn" onClick={() => sb.auth.signOut()}>Sign out</button>
+        </section>
+      )}
     </>
   )
 }
@@ -139,6 +149,19 @@ function Users() {
       <button className="btn primary" disabled={!u.email.includes('@') || !u.name.trim()} onClick={add}>Add user</button>
     </section>
   )
+}
+
+function downloadBackup() {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([exportLocal()], { type: 'application/json' }))
+  a.download = `PLYN VM backup ${new Date().toISOString().slice(0, 10)}.json`
+  a.click()
+  URL.revokeObjectURL(a.href)
+}
+
+async function restoreBackup(file: File) {
+  if (!confirm('Replace everything in this browser with the backup?')) return
+  try { importLocal(await file.text()); location.reload() } catch (e: any) { alert(e.message) }
 }
 
 async function fullExport() {

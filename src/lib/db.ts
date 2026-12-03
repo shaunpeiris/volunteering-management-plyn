@@ -1,11 +1,13 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { localClient } from './local'
 import { withDefaults, type Settings } from './settings'
 import type { AppUser, Attendance, ContactLog, FlagState, ImportBatch, Meeting, Person, PersonLite } from './types'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+/** Without Supabase settings the app runs in local mode: data stays in this browser. */
 export const configured = !!(url && key)
-export const sb = createClient(url || 'http://localhost', key || 'missing')
+export const sb: SupabaseClient = configured ? createClient(url!, key!) : (localClient as unknown as SupabaseClient)
 
 /** Throw on Supabase errors so callers can show one message. */
 export function must<T>(r: { data: T; error: { message: string } | null }): T {

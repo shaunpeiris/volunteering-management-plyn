@@ -8,7 +8,17 @@ Volunteer management for Paya Lebar Youth Network: sign-up intake, attendance fr
 
 ---
 
-## One-time setup (about 20 minutes)
+## Quick start: local mode (no setup)
+With no Supabase settings, the app runs in **local mode**: no sign-in, and data is saved **in your browser on that device only**. Use **Settings → Data → Download backup** regularly. Clearing browser data deletes everything, and other VM members won't see your data.
+
+- **On your computer:** `npm install --allow-remote=all`, then `npm run dev`, then open http://localhost:5173
+- **Live on GitHub:** go to repo → **Settings → Pages** → Source: **GitHub Actions**, then **Actions → Deploy to GitHub Pages → Run workflow**. Open `https://shaunpeiris.github.io/volunteering-management-plyn/`
+
+When the team wants a shared inbox, do the setup below. Restore your backup isn't automatic across modes yet; re-import the files instead.
+
+---
+
+## Shared team mode (one-time setup, about 20 minutes)
 
 ### 1. Supabase
 1. Create a free project at [supabase.com](https://supabase.com) → region **Southeast Asia (Singapore)**.

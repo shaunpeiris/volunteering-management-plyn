@@ -67,13 +67,17 @@ export default function App() {
   const page = useHash()
 
   useEffect(() => {
-    if (!configured) return
+    if (!configured) {
+      sb.from('app_user').select('*').eq('email', LOCAL_EMAIL).maybeSingle().then(({ data }) => setMe((data as AppUser) ?? null))
+      return
+    }
     sb.auth.getSession().then(({ data }) => setSession(data.session))
     const { data: sub } = sb.auth.onAuthStateChange((_e, s) => setSession(s))
     return () => sub.subscription.unsubscribe()
   }, [])
 
   useEffect(() => {
+    if (!configured) return
     if (!session) { setMe(session === null ? null : undefined); return }
     sb.from('app_user').select('*').eq('email', session.user.email!.toLowerCase()).maybeSingle()
       .then(({ data, error }) => { if (error) setError(error.message); setMe((data as AppUser) ?? null) })
@@ -94,13 +98,15 @@ export default function App() {
     return { ctx, flags: computeFlags(ctx), byId }
   }, [data])
 
-  if (!configured) return <Center><h1>Setup needed</h1><p>Supabase isn't configured. Set <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> (see README).</p></Center>
-  if (session === undefined || (session && me === undefined)) return <Center><p className="muted">Loading…</p></Center>
-  if (!session) return <Login />
+  if (!configured) {
+    if (me === undefined) return <Center><p className="muted">Loading…</p></Center>
+    if (!me) return <LocalWelcome onDone={setMe} />
+  } else if (session === undefined || (session && me === undefined)) return <Center><p className="muted">Loading…</p></Center>
+  else if (!session) return <Login />
   if (!me) return (
     <Center>
       <h1>Not on the allowlist</h1>
-      <p className="muted">{session.user.email} hasn't been added yet. Ask a VM admin to add you in Settings → Users.</p>
+      <p className="muted">{session?.user.email} hasn't been added yet. Ask a VM admin to add you in Settings → Users.</p>
       <button className="btn" onClick={() => sb.auth.signOut()}>Sign out</button>
     </Center>
   )
@@ -126,7 +132,7 @@ export default function App() {
         <nav className="sidebar" aria-label="Main">
           <div className="brand">PLYN <span>VM</span> Hub</div>
           {pages.map(p => <a key={p.id} href={`#/${p.id}`} className={p === current ? 'on' : ''}><Icon name={p.id} />{p.label}</a>)}
-          <div className="who">{me.name}<br />{me.role === 'viewer' ? 'Viewer' : me.role === 'admin' ? 'Admin' : 'VM Member'}</div>
+          <div className="who">{me.name}<br />{!configured ? 'Local mode' : me.role === 'viewer' ? 'Viewer' : me.role === 'admin' ? 'Admin' : 'VM Member'}</div>
         </nav>
         <main className="main">{current.el()}</main>
         <nav className="bottomnav" aria-label="Main">
@@ -141,6 +147,28 @@ export default function App() {
 }
 
 const Center = ({ children }: { children: ReactNode }) => <div className="center"><div className="login card">{children}</div></div>
+
+export const LOCAL_EMAIL = 'local@this-device'
+
+function LocalWelcome({ onDone }: { onDone: (u: AppUser) => void }) {
+  const [name, setName] = useState('')
+  const start = async () => {
+    const me: AppUser = { email: LOCAL_EMAIL, name: name.trim(), role: 'admin' }
+    await sb.from('app_user').upsert(me)
+    onDone(me)
+  }
+  return (
+    <Center>
+      <h1>PLYN VM Hub</h1>
+      <p className="muted small">Local mode: your data is saved in this browser only. Download a backup regularly from Settings.</p>
+      <div className="field" style={{ textAlign: 'left', margin: '16px 0' }}>
+        <label htmlFor="nm">Your name (used as the sender in messages)</label>
+        <input id="nm" value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === 'Enter' && name.trim() && start()} autoFocus />
+      </div>
+      <button className="btn primary" disabled={!name.trim()} onClick={start}>Start</button>
+    </Center>
+  )
+}
 
 function Login() {
   const signIn = () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } })
