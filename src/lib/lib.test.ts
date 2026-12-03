@@ -1,0 +1,178 @@
+import { describe, expect, it } from 'vitest'
+import { docxXmlToText, parseMinutesText, roleCat } from './minutes'
+import { matchName } from './names'
+import { parseContactedBy, parseFormRows } from './form'
+import { DEFAULT_SETTINGS as S } from './settings'
+import { buildCtx, classifyGrl, computeFlags, grlStats, observerStats, plannedMeetings, termYearOf, termYears } from './rules'
+import type { Attendance, Meeting, PersonLite } from './types'
+
+// Synthetic fixture mirroring the real 10th-meeting quirks (no real names: the repo is public).
+const MINUTES = `PAYA LEBAR YOUTH NETWORK
+(4
+TH TERM OF OFFICE: 01 OCTOBER 2025 TO 30 SEPTEMBER 2026)
+NOTES OF THE 10TH MEETING HELD ON THURSDAY, 5
+TH NOVEMBER 2026
+AT 8.00 PM AT PAYA LEBAR KOVAN CC CONFERENCE ROOM
+PRESENT
+Ms Alice Tan Mei Ling Chairman
+MsBetty Ong Assistant Secretary
+Mr Carl Lee, Charlie Member
+Ms Dana Goh Grassroots Member
+Ms Eve Lim Wan
+Ting Observer
+IN ATTENDANCE
+Ms Staff Person CM, Paya Lebar CO
+ABSENT WITH APOLOGIES
+Mr Frank Teo (Fizz) Vice-Chairman
+MrGeorge Ng Member
+Ms Hana Koh Assistant Treasurer
+Remarks Presenter
+1 COMMENCEMENT OF MEETING -
+Proposer: Mr Ivan Ho Member`
+
+describe('minutes parser', () => {
+  const p = parseMinutesText(MINUTES, '10th Meeting Minutes (05 Nov 2026).docx')
+  it('reads date and ordinal', () => {
+    expect(p.date).toBe('2026-11-05')
+    expect(p.ordinal).toBe(10)
+    expect(p.warnings).toEqual([])
+  })
+  it('splits sections and excludes staff', () => {
+    expect(p.lines.filter(l => l.section === 'present')).toHaveLength(5)
+    expect(p.lines.filter(l => l.section === 'apologies')).toHaveLength(3)
+    expect(p.staff).toHaveLength(1)
+  })
+  it('handles quirks', () => {
+    const by = (n: string) => p.lines.find(l => l.name === n)!
+    expect(by('Betty Ong').role).toBe('Assistant Secretary')     // no space after title, longest role
+    expect(by('Carl Lee').nick).toBe('Charlie')                  // ", Alias"
+    expect(by('Eve Lim Wan Ting').role).toBe('Observer')         // wrapped line joined
+    expect(by('Frank Teo').nick).toBe('Fizz')                    // "(Alias)"
+    expect(by('Frank Teo').role).toBe('Vice-Chairman')
+    expect(by('George Ng').section).toBe('apologies')
+    expect(by('Dana Goh').role).toBe('Grassroots Member')
+    expect(p.lines.find(l => l.name.includes('Ivan'))).toBeUndefined() // stops at agenda
+  })
+  it('keys wrong ordinals by date, parses Fridays', () => {
+    expect(parseMinutesText('NOTES OF THE 4TH MEETING HELD ON THURSDAY, 07 MAY 2026').date).toBe('2026-05-07')
+    expect(parseMinutesText('NOTES OF THE 4TH MEETING HELD ON FRIDAY, 10TH APRIL 2026').date).toBe('2026-04-10')
+    expect(parseMinutesText('no header', '5th Meeting (07_May_2026).pdf').date).toBe('2026-05-07')
+  })
+  it('flags header/filename disagreement', () => {
+    expect(parseMinutesText('HELD ON THURSDAY, 7 MAY 2026', 'x (10 Apr 2026).pdf').warnings).toHaveLength(1)
+  })
+  it('turns docx table rows into lines', () => {
+    const xml = '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Ms A B</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Chairman</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>X</w:t></w:r><w:r><w:tab/><w:t>Member</w:t></w:r></w:p>'
+    expect(docxXmlToText(xml).split('\n').map(s => s.trim())).toEqual(['Ms A B \tChairman', 'X\tMember', ''].map(s => s.trim()))
+  })
+  it('maps roles to categories', () => {
+    expect(roleCat('Auditor')).toBe('kob')
+    expect(roleCat('GRM')).toBe('grm')
+    expect(roleCat('Member')).toBe('grl')
+  })
+})
+
+describe('name matching', () => {
+  const people = [
+    { id: '1', names: ['Ryan Stoppel'] },
+    { id: '2', names: ['Tay Pei Yun'] },
+    { id: '3', names: ['Shaun Nisal Peiris'] },
+    { id: '4', names: ['Lim En Ru Glenda'] },
+  ]
+  it('exact / token-set / fuzzy', () => {
+    expect(matchName('ryan stoppel', people).id).toBe('1')
+    expect(matchName('Stoppel Ryan', people)).toMatchObject({ id: '1', method: 'tokens' })
+    expect(matchName('Ryan Stopel', people)).toMatchObject({ id: '1', method: 'fuzzy' })
+  })
+  it('never auto-matches different Chinese given names', () => {
+    expect(matchName('Tay Pei Xuan', people).id).toBeNull()
+  })
+  it('partial names are suggestions only', () => {
+    expect(matchName('Shaun', people)).toMatchObject({ id: null, method: 'partial', suggestions: ['3'] })
+    expect(matchName('glenda lim', people)).toMatchObject({ id: null, suggestions: ['4'] })
+  })
+})
+
+describe('form import', () => {
+  const H = ['Timestamp', 'Name', 'Contact number ', 'Email', 'Commitment level/availability', 'By submitting… Personal Data Protection Act…',
+    'PA VR Form Received & Processed?', 'PA VR Form Passed?', 'Contacted?', 'Contacted by? (+last date of contact)', 'Attended volunteer brief?', 'Conversion', '', 'Remarks']
+  const table = [
+    H,
+    ['DATA BEFORE 2024 DELETED FOR PDPA PURPOSES', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+    ['2-Jan-2024', 'ZELYNN TEST', '91234567', 'z@x.com', 'I want to help out at events (Ad-hoc basis), I want to organise and plan community events (Long-term basis)', 'I agree', 'FALSE', 'FALSE', 'Yes', 'Kim (Add to Ad Hoc Tele)', 'Yes (April 2026)', '', '', ''],
+    ['10/30/2024 11:37:35', 'emma test ', '81234567', 'e@x.com', 'I want to help out at events (Ad-hoc basis)', 'I agree', 'TRUE', 'TRUE', 'Yes ', 'Mingfang (260125)', '', 'Decided not to continue', 'Observer with Serangoon YN - no need to engage further', ''],
+    ['', 'Scratch', '9', 'In WA GC', '', '', '', '', '', '', '', '', '', ''],
+  ]
+  const r = parseFormRows(table)
+  it('skips markers and scratch rows', () => {
+    expect(r.rows).toHaveLength(2)
+    expect(r.skipped).toBe(2)
+  })
+  it('cleans legacy columns', () => {
+    const [a, b] = r.rows
+    expect(a).toMatchObject({ name: 'Zelynn Test', submittedAt: '2024-01-02', commitment: 'both', stage: 'in_telegram', briefingOn: '2026-04-01', phone: '+6591234567' })
+    expect(b).toMatchObject({ name: 'Emma Test', submittedAt: '2024-10-30', offRamp: 'other_yn', paApproved: true })
+    expect(b.contact).toMatchObject({ by: 'Mingfang', on: '2025-01-26' })
+  })
+  it('parses DDMMYYYY contact dates', () => {
+    expect(parseContactedBy('Kim 23022026')).toMatchObject({ by: 'Kim', on: '2026-02-23' })
+  })
+})
+
+// ── Rules ──
+const Y1_DATES = ['2025-11-06', '2026-01-08', '2026-02-05', '2026-04-10', '2026-05-07', '2026-06-04', '2026-07-02', '2026-09-10']
+const mtg = (dates: string[]): Meeting[] => dates.map((date, i) => ({ id: 'm' + i, date, ordinal: i + 1, source_file: null, batch_id: null }))
+const person = (id: string, role: string, joined = '2025-09-30'): PersonLite => ({ id, full_name: id, role_title: role, roster_joined_on: joined, roster_left_on: null })
+const att = (ms: Meeting[], pid: string, statuses: Attendance['status'][], role = 'Member'): Attendance[] =>
+  statuses.map((status, i) => ({ meeting_id: ms[i].id, person_id: pid, status, role_title: role, raw_line: null }))
+
+describe('rules', () => {
+  it('term-year boundary is 30 Sep', () => {
+    expect(termYears(S).map(t => [t.start, t.end])).toEqual([['2025-09-30', '2026-09-29'], ['2026-09-30', '2027-09-30']])
+    expect(termYearOf('2026-09-30', S)!.index).toBe(2)
+    expect(termYearOf('2026-09-29', S)!.index).toBe(1)
+  })
+  it('full year has 11 meetings; August excluded', () => {
+    expect(plannedMeetings('2026-09-30', '2026-09-30', '2027-09-30', new Set(), S)).toBe(11)
+    expect(plannedMeetings('2027-07-01', '2026-09-30', '2027-09-30', new Set(), S)).toBe(2)
+  })
+  it('P = 11, misses 3/4/5/6 → on track / nudge / at limit / below 50%', () => {
+    expect([3, 4, 5, 6].map(m => classifyGrl(m, 11 - Math.ceil(11 * 0.5)))).toEqual(['on_track', 'watch', 'at_limit', 'not_met'])
+  })
+  it('year 2 projection = 2 held + 9 planned', () => {
+    const ms = mtg(['2026-10-01', '2026-11-05'])
+    const ctx = buildCtx({ settings: S, people: [person('a', 'Member')], meetings: ms, attendance: att(ms, 'a', ['present', 'absent']) }, '2026-12-03')
+    expect(grlStats(ctx.people[0], termYears(S)[1], ctx)).toMatchObject({ H: 2, A: 1, P: 11, allowed: 5, missesLeft: 4, status: 'on_track' })
+  })
+  it('year-1 final uses the 8 actually held; apologies count as absent', () => {
+    const ms = mtg(Y1_DATES)
+    const four = att(ms, 'a', ['present', 'present', 'present', 'present', 'absent_apologies', 'absent', 'absent_apologies', 'absent'])
+    const three = att(ms, 'b', ['present', 'present', 'present', 'absent_apologies', 'absent_apologies', 'absent', 'absent', 'absent'])
+    const ctx = buildCtx({ settings: S, people: [person('a', 'Member'), person('b', 'Member')], meetings: ms, attendance: [...four, ...three] }, '2026-12-03')
+    const y1 = termYears(S)[0]
+    expect(grlStats(ctx.people[0], y1, ctx)).toMatchObject({ P: 8, required: 4, status: 'met' })
+    expect(grlStats(ctx.people[1], y1, ctx)).toMatchObject({ status: 'not_met' })
+  })
+  it('mid-year joiner from 7 May 2026 → P = 4, needs 2', () => {
+    const ms = mtg(Y1_DATES.slice(0, 5))
+    const rows = [...att(ms.slice(0, 4), 'a', ['present', 'absent', 'present', 'absent'], 'Observer'), ...att(ms.slice(4), 'a', ['present'])]
+    const ctx = buildCtx({ settings: S, people: [person('a', 'Member')], meetings: ms, attendance: rows }, '2026-05-08')
+    expect(grlStats(ctx.people[0], termYears(S)[0], ctx)).toMatchObject({ H: 1, P: 4, required: 2, allowed: 2 })
+  })
+  it('observer window is inclusive: approved 15 Jan → ends 15 Jul; 16 Jul does not count', () => {
+    const ms = mtg(['2026-02-05', '2026-07-15', '2026-07-16'])
+    const p = { ...person('o', 'Observer', '2026-02-05'), pa_approved_on: '2026-01-15', observer_window_ends: null } as any
+    const ctx = buildCtx({ settings: S, people: [p], meetings: ms, attendance: att(ms, 'o', ['present', 'present', 'present'], 'Observer') }, '2026-08-01')
+    expect(observerStats(p, ctx)).toMatchObject({ end: '2026-07-15', attended: 2, status: 'expired' })
+  })
+  it('GRMs get no negative flags', () => {
+    const ms = mtg(Y1_DATES)
+    const ctx = buildCtx({ settings: S, people: [person('g', 'Grassroots Member')], meetings: ms, attendance: att(ms, 'g', Array(8).fill('absent'), 'Grassroots Member') }, '2026-09-20')
+    expect(computeFlags(ctx)).toEqual([])
+  })
+  it('three misses in a row → inactive', () => {
+    const ms = mtg(['2026-10-01', '2026-11-05', '2026-12-03', '2027-01-07'])
+    const ctx = buildCtx({ settings: S, people: [person('a', 'Member')], meetings: ms, attendance: att(ms, 'a', ['present', 'absent', 'absent_apologies', 'absent']) }, '2027-01-10')
+    expect(computeFlags(ctx).map(f => f.code)).toContain('CONSECUTIVE_MISSES')
+  })
+})

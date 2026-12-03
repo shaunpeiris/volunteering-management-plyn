@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+.env.local
+# Never commit personal data (PDPA). The repo is public for GitHub Pages.
+*.csv
+*.xlsx
+*.xls
+*.pdf
+*.docx
