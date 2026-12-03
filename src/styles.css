@@ -73,7 +73,7 @@ textarea { min-height: 120px; resize: vertical; }
 .grid2 { display: grid; gap: 12px; grid-template-columns: 1fr; }
 @media (min-width: 640px) { .grid2 { grid-template-columns: 1fr 1fr; } }
 .kpis { display: grid; gap: 10px; grid-template-columns: repeat(2, 1fr); margin-bottom: 16px; }
-@media (min-width: 900px) { .kpis { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 900px) { .kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } }
 .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; text-align: left; cursor: default; }
 button.kpi { cursor: pointer; }
 button.kpi.on { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }

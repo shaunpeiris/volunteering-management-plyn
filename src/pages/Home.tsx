@@ -10,6 +10,7 @@ import { RoleBadge, STAGE_LABEL } from '../ui'
 const KPI_GROUPS: { key: string; label: string; codes: string[] }[] = [
   { key: 'new', label: 'Not contacted', codes: ['NEW_UNCONTACTED'] },
   { key: 'grl', label: 'GRL-keen, not actioned', codes: ['GRL_INTEREST_UNACTIONED'] },
+  { key: 'pa', label: 'PA approval / Observer setup', codes: ['BRIEF_NO_PA', 'PA_PENDING_LONG', 'PA_DATE_MISSING', 'APPROVED_NO_BRIEF'] },
   { key: 'low', label: 'Low attendance', codes: ['GRL_WATCH', 'GRL_AT_LIMIT', 'GRL_NOT_MET', 'CONSECUTIVE_MISSES', 'NEVER_ATTENDED', 'OBS_BEHIND', 'OBS_CANT_FINISH', 'OBS_WINDOW_EXPIRED'] },
   { key: 'coffee', label: 'Ready for coffee chat', codes: ['OBS_READY_COFFEE'] },
 ]
@@ -96,6 +97,12 @@ function Inbox() {
           </button>
         ))}
       </div>
+      {kpi && (
+        <div className="banner blue row">
+          <span className="grow">Showing only <b>{KPI_GROUPS.find(g => g.key === kpi)!.label}</b> ({visible.length} of {rows.filter(r => !r.hidden).length}).</span>
+          <button className="btn sm" onClick={() => setKpi(null)}>Show all ✕</button>
+        </div>
+      )}
       <div className="spread" style={{ marginBottom: 10 }}>
         <div className="row">
           <div className="seg" role="group" aria-label="Owner">
