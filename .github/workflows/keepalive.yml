@@ -8,6 +8,8 @@ on:
 
 jobs:
   ping:
+    # Only when Supabase is configured; local mode has nothing to keep awake.
+    if: vars.VITE_SUPABASE_URL != ''
     runs-on: ubuntu-latest
     steps:
       - run: curl -fsS "${{ vars.VITE_SUPABASE_URL }}/rest/v1/settings?select=id" -H "apikey:${{ vars.VITE_SUPABASE_ANON_KEY }}" > /dev/null
