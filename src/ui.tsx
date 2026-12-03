@@ -45,6 +45,14 @@ export function firstName(p: Person | PersonLite): string {
   return nick ?? p.full_name
 }
 
+/** Name plus a hint (role, or sign-up month) so people with similar names can be told apart. */
+export function personLabel(p: Person | PersonLite): string {
+  if (p.role_title) return `${p.full_name} (${p.role_title})`
+  if ('signed_up_on' in p && p.signed_up_on) return `${p.full_name} (signed up ${fmtMonth(p.signed_up_on)})`
+  return p.full_name
+}
+const fmtMonth = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('en-SG', { month: 'short', year: 'numeric' })
+
 export function mask(s: string | null) {
   if (!s) return '—'
   return s.length <= 4 ? '••••' : s.slice(0, 3) + '•'.repeat(Math.max(3, s.length - 5)) + s.slice(-2)

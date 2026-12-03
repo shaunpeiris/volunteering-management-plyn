@@ -88,9 +88,13 @@ describe('name matching', () => {
   it('never auto-matches different Chinese given names', () => {
     expect(matchName('Tay Pei Xuan', people).id).toBeNull()
   })
-  it('partial names are suggestions only', () => {
+  it('mostly-matching names auto-match; single words are only suggested', () => {
     expect(matchName('Shaun', people)).toMatchObject({ id: null, method: 'partial', suggestions: ['3'] })
-    expect(matchName('glenda lim', people)).toMatchObject({ id: null, suggestions: ['4'] })
+    expect(matchName('glenda lim', people)).toMatchObject({ id: '4', method: 'partial' })
+    expect(matchName('Shaun Peiris', people)).toMatchObject({ id: '3', method: 'partial' })
+    expect(matchName('Wang shixuan', [{ id: '9', names: ['Wang Shi Xuan'] }])).toMatchObject({ id: '9', method: 'tokens' })
+    // two people fit → ask
+    expect(matchName('Jia Xuan', [{ id: 'a', names: ['Wang Jia Xuan'] }, { id: 'b', names: ['Kong Jia Xuan'] }])).toMatchObject({ id: null, suggestions: ['a', 'b'] })
   })
 })
 

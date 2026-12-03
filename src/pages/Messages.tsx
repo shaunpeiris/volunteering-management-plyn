@@ -5,7 +5,7 @@ import { saveSettings } from '../lib/db'
 import { render, templateText, TEMPLATES } from '../lib/messaging'
 
 const SAMPLE = {
-  first_name: 'Alex', sender_name: 'Jerome', meetings_attended: 1, meetings_held: 4, misses_left: 2,
+  first_name: 'Alex', meetings_attended: 1, meetings_held: 4, misses_left: 2,
   next_meeting_date: 'Thu, 7 Jan 2027', next_brief_date: 'Thu, 7 Jan 2027', observer_meetings_left: 2, window_end_date: '12 Mar 2027',
 }
 
@@ -57,7 +57,7 @@ function History() {
 }
 
 function Templates() {
-  const { ctx, isAdmin, run } = useApp()
+  const { ctx, isAdmin, run, me } = useApp()
   const [editing, setEditing] = useState<string | null>(null)
   const [text, setText] = useState('')
   const save = (key: string, value: string | null) => run(async () => {
@@ -68,7 +68,7 @@ function Templates() {
   }, 'Template saved')
   return (
     <>
-      <p className="small muted">Placeholders: {'{first_name} {sender_name} {meetings_attended} {meetings_held} {misses_left} {next_meeting_date} {next_brief_date} {observer_meetings_left} {window_end_date} {telegram_channel} {telegram_group} {pa_form_link} {faq_link}'}</p>
+      <p className="small muted">Previews use your name ({me.name}) as the sender; change it in Settings. Placeholders: {'{first_name} {sender_name} {meetings_attended} {meetings_held} {misses_left} {next_meeting_date} {next_brief_date} {observer_meetings_left} {window_end_date} {telegram_channel} {telegram_group} {pa_form_link} {faq_link}'}</p>
       {Object.entries(TEMPLATES).map(([k, t]) => (
         <div className="card" key={k}>
           <div className="spread"><h3 style={{ margin: 0 }}>{t.name}{ctx.s.templates[k] && <span className="badge blue" style={{ marginLeft: 8 }}>edited</span>}</h3>
@@ -83,7 +83,7 @@ function Templates() {
                 <button className="btn ghost" onClick={() => setEditing(null)}>Cancel</button>
               </div>
             </div>
-          ) : <pre className="msg small" style={{ marginTop: 10 }}>{render(templateText(k, ctx.s), { ...SAMPLE, ...ctx.s.links }).text}</pre>}
+          ) : <pre className="msg small" style={{ marginTop: 10 }}>{render(templateText(k, ctx.s), { ...SAMPLE, sender_name: me.name, ...ctx.s.links }).text}</pre>}
         </div>
       ))}
     </>

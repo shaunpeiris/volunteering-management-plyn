@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useApp } from '../App'
-import { fmt } from '../lib/dates'
-import { audit, must, sb } from '../lib/db'
+import { fmt, monthsBetween } from '../lib/dates'
+import { audit, must, saveSettings, sb } from '../lib/db'
 import { isExpected, roleCat } from '../lib/minutes'
-import { GRL_LABEL, grlStats, isActive, OBS_LABEL, observerStats, termYearOf, termYears, isNoMeetingMonth } from '../lib/rules'
+import { GRL_LABEL, grlStats, isActive, OBS_LABEL, observerStats, termYearOf, termYears } from '../lib/rules'
 import type { AttStatus, PersonLite } from '../lib/types'
 
 const SYMBOL: Record<AttStatus, [string, string, string]> = {
@@ -84,6 +84,7 @@ export default function Attendance() {
           <button className="btn" onClick={exportXlsx} disabled={!meetings.length}>Export xlsx</button>
         </div>
       </div>
+      {ty && <MonthStrip ty={ty} />}
       <p className="small muted">● present · ◐ absent with apologies · ○ absent · · not expected. <b>◐ and ○ both count as absent.</b> Months with no meeting don't count.{isVm && ' Tap a cell to correct it (logged).'}</p>
       {!meetings.length ? (
         <div className="card muted">{skipped ? 'No meetings in this period.' : <>Upload your first minutes to build the register. <a href="#/upload">Upload</a></>}</div>
@@ -130,7 +131,6 @@ export default function Attendance() {
           </table>
         </div>
       )}
-      {ty && <NoMeetingNote ty={ty} />}
     </>
   )
 }
@@ -140,11 +140,37 @@ const nextMonth = (d: string) => {
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`
 }
 
-function NoMeetingNote({ ty }: { ty: { start: string; end: string } }) {
-  const { ctx } = useApp()
-  const gaps: string[] = []
-  for (let m = nextMonth(ty.start); m <= ty.end.slice(0, 7) && m <= ctx.today.slice(0, 7); m = nextMonth(m + '-01')) {
-    if (!ctx.held.has(m) && isNoMeetingMonth(m + '-01', ctx.s)) gaps.push(fmt(m + '-01').replace(/^1 /, ''))
-  }
-  return gaps.length ? <p className="small muted">No meeting: {gaps.join(', ')}.</p> : null
+/** One chip per month of the term-year. Tap to mark or unmark "No meeting" (e.g. not enough members). */
+function MonthStrip({ ty }: { ty: { start: string; end: string } }) {
+  const { ctx, isVm, run } = useApp()
+  const months = monthsBetween(ty.start, ty.end).filter(m => { const mid = m.slice(0, 8) + '15'; return mid >= ty.start && mid <= ty.end })
+  const toggle = (ymKey: string, on: boolean) => run(() => saveSettings({
+    ...ctx.s,
+    noMeetingSpecific: on ? [...new Set([...ctx.s.noMeetingSpecific, ymKey])] : ctx.s.noMeetingSpecific.filter(x => x !== ymKey),
+  }), on ? 'Marked as no meeting' : 'Unmarked')
+  return (
+    <div className="card">
+      <div className="spread"><h3 style={{ margin: 0 }}>Meetings by month</h3>{isVm && <span className="small muted">Tap a month to mark "No meeting"</span>}</div>
+      <div className="row" style={{ marginTop: 10, gap: 6 }}>
+        {months.map(m => {
+          const key = m.slice(0, 7)
+          const label = new Date(m + 'T00:00:00').toLocaleDateString('en-SG', { month: 'short' })
+          const held = ctx.meetings.find(x => x.date.startsWith(key))
+          const yearly = ctx.s.noMeetingMonths.includes(Number(key.slice(5)))
+          const marked = ctx.s.noMeetingSpecific.includes(key)
+          const past = key < ctx.today.slice(0, 7)
+          const [cls, text, title] = held ? ['green', `✓ ${label} ${Number(held.date.slice(8))}`, `Held ${fmt(held.date, true)}`]
+            : yearly ? ['', `${label} · none`, 'No meeting every year (change in Settings)']
+              : marked ? ['', `${label} · no meeting`, 'Marked as no meeting: doesn\'t count. Tap to undo.']
+                : past ? ['amber', `${label} · no minutes?`, 'No minutes uploaded. Upload them, or tap to mark no meeting.']
+                  : ['blue', `${label} · planned`, 'Expected meeting (counts in the projection). Tap if there won\'t be one.']
+          const canToggle = isVm && !held && !yearly
+          return canToggle
+            ? <button key={key} className={`badge ${cls}`} title={title} style={{ border: 0, cursor: 'pointer', padding: '6px 10px', fontSize: 13 }} onClick={() => toggle(key, !marked)}>{text}</button>
+            : <span key={key} className={`badge ${cls}`} title={title} style={{ padding: '6px 10px', fontSize: 13 }}>{text}</span>
+        })}
+      </div>
+      <p className="small muted" style={{ marginBottom: 0 }}>Months with no meeting don't count toward anyone's 50%. Projected meetings this year use the "planned" months.</p>
+    </div>
+  )
 }

@@ -77,24 +77,34 @@ export function matchName(name: string, candidates: Candidate[]): Match {
     if (uniq.length > 1) return { id: null, method: 'none', suggestions: uniq.slice(0, 5) }
     return null
   }
+  const squash = n.replace(/ /g, '')
   return (
     pick('exact', c => normalise(c) === n) ??
-    pick('tokens', c => sortedKey(c) === key) ??
+    // same words in any order, or same letters with different spacing ("Wang shixuan" = "Wang Shi Xuan")
+    pick('tokens', c => sortedKey(c) === key || normalise(c).replace(/ /g, '') === squash) ??
     pick('fuzzy', c => fuzzyTokens(toks, tokens(c))) ??
     partial(toks, candidates)
   )
 }
 
-/** "Shaun" ↔ "Shaun Nisal Peiris", "glenda lim" ↔ "Lim En Ru Glenda": suggested, never applied. */
+const tokEq = (a: string, b: string) => a === b || (a.length >= 4 && b.length >= 4 && jaroWinkler(a, b) >= 0.92)
+
+/**
+ * Most of the name matches: every word of the shorter name is in the longer one
+ * ("Pranav Krishna" = "Pranav Krishna Prasad", "glenda lim" = "Lim En Ru Glenda").
+ * Applied automatically when it's 2+ words and only one person fits; a single word ("Shaun") is only suggested.
+ */
 function partial(toks: string[], candidates: Candidate[]): Match {
-  const ids = new Set<string>()
+  const strong = new Set<string>(), weak = new Set<string>()
   for (const c of candidates) {
     for (const name of c.names) {
       const ct = tokens(name)
       const [small, big] = toks.length <= ct.length ? [toks, ct] : [ct, toks]
       if (!small.length || (small.length === 1 && small[0].length < 3)) continue
-      if (small.every(t => big.includes(t))) ids.add(c.id)
+      if (small.every(t => big.some(b => tokEq(t, b)))) (small.length >= 2 ? strong : weak).add(c.id)
     }
   }
-  return { id: null, method: ids.size ? 'partial' : 'none', suggestions: [...ids].slice(0, 5) }
+  if (strong.size === 1) { const [id] = strong; return { id, method: 'partial', suggestions: [id] } }
+  const ids = [...strong, ...[...weak].filter(id => !strong.has(id))]
+  return { id: null, method: ids.length ? 'partial' : 'none', suggestions: ids.slice(0, 5) }
 }

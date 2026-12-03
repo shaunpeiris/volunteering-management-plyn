@@ -18,7 +18,7 @@ export type Settings = {
   nextBrief: string
   links: { telegram_channel: string; telegram_group: string; pa_form_link: string; faq_link: string }
   templates: Record<string, string> // overrides of the default template text
-  google: { clientId: string; sheetUrl: string; folderUrl: string; ignored: string[] }
+  google: { clientId: string; sheetUrl: string; masterlistUrl: string; folderUrl: string; ignored: string[] }
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -51,6 +51,7 @@ export const DEFAULT_SETTINGS: Settings = {
   google: {
     clientId: '760441862638-ogq03ik88ktg1n0c3gjlg4ukhq0d1tda.apps.googleusercontent.com',
     sheetUrl: 'https://docs.google.com/spreadsheets/d/1zxvr4jHg-yAo3Gy-qXG7t2rdKskXEuET2lPZ9Nm-MNI/edit',
+    masterlistUrl: 'https://docs.google.com/spreadsheets/d/1QFL3sTmPLRrQzUn7dHGCMMnEellB1n-odruNisIcv4k/edit',
     folderUrl: 'https://drive.google.com/drive/folders/1b-eWUZH1jzj7scfp39SeX5TxrmQ15kpV',
     ignored: [],
   },
@@ -65,6 +66,7 @@ export const withDefaults = (data: Partial<Settings> | null | undefined): Settin
   google: {
     clientId: data?.google?.clientId || DEFAULT_SETTINGS.google.clientId,
     sheetUrl: data?.google?.sheetUrl || DEFAULT_SETTINGS.google.sheetUrl,
+    masterlistUrl: data?.google?.masterlistUrl || DEFAULT_SETTINGS.google.masterlistUrl,
     folderUrl: data?.google?.folderUrl || DEFAULT_SETTINGS.google.folderUrl,
     ignored: data?.google?.ignored ?? [],
   },

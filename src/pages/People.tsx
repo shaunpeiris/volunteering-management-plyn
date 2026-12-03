@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { useApp } from '../App'
 import { fmt } from '../lib/dates'
 import { must, sb } from '../lib/db'
@@ -39,7 +39,7 @@ export default function People() {
         <button className="btn primary" onClick={() => setAdding(true)}>Add person</button>
       </div>
       <div className="grid2" style={{ marginBottom: 12 }}>
-        <input type="search" placeholder="Search name, phone, emailâ€¦" value={q} onChange={e => setQ(e.target.value)} aria-label="Search" />
+        <input type="search" placeholder="Search name, phone, email…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search" />
         <div className="row" style={{ flexWrap: 'nowrap' }}>
           <select value={role} onChange={e => setRole(e.target.value)} aria-label="Role">
             <option value="all">All roles</option><option value="kob">KOBs</option><option value="grl">GRLs</option>
@@ -76,16 +76,16 @@ export default function People() {
                   </div>
                   <div className="small muted">
                     {last ? `Last contact ${fmt(last.at.slice(0, 10))}${last.sender_name ? ` by ${last.sender_name}` : ''}` : p.stage ? 'Not contacted' : ''}
-                    {p.buddy_email && ` Â· Buddy ${p.buddy_email.split('@')[0]}`}
+                    {p.buddy_email && ` · Buddy ${p.buddy_email.split('@')[0]}`}
                   </div>
                 </div>
                 {g && g.H > 0 && (
                   <div className="row small" title="Attended / held this year">
                     <div className="bar"><i style={{ width: `${(g.A / g.H) * 100}%` }} /></div>
-                    {g.A}/{g.H} Â· {g.missesLeft >= 0 ? `${g.missesLeft} misses left` : 'below 50%'}
+                    {g.A}/{g.H} · {g.missesLeft >= 0 ? `${g.missesLeft} misses left` : 'below 50%'}
                   </div>
                 )}
-                {o && o.start && <div className="small">{o.attended}/{ctx.s.observerRequired} Â· ends {fmt(o.end)}{o.provisional ? ' (prov.)' : ''}</div>}
+                {o && o.start && <div className="small">{o.attended}/{ctx.s.observerRequired} · ends {fmt(o.end)}{o.provisional ? ' (prov.)' : ''}</div>}
               </div>
             </div>
           )
@@ -114,12 +114,12 @@ function AddPerson({ onClose }: { onClose: () => void }) {
         <Field label="Full name"><input value={f.full_name} onChange={set('full_name')} autoFocus /></Field>
         <div className="grid2">
           <Field label="Role (if on the roster)">
-            <select value={f.role_title} onChange={set('role_title')}><option value="">â€” none â€”</option>{ALL_TITLES.map(t => <option key={t}>{t}</option>)}</select>
+            <select value={f.role_title} onChange={set('role_title')}><option value="">— none —</option>{ALL_TITLES.map(t => <option key={t}>{t}</option>)}</select>
           </Field>
           <Field label="Expected at meetings from"><input type="date" value={f.roster_joined_on} onChange={set('roster_joined_on')} disabled={!f.role_title} /></Field>
           <Field label="Phone"><input type="tel" value={f.phone} onChange={set('phone')} /></Field>
           <Field label="Pipeline stage">
-            <select value={f.stage} onChange={set('stage')}><option value="">â€” none â€”</option>{STAGES.map(s => <option key={s} value={s}>{STAGE_LABEL[s]}</option>)}</select>
+            <select value={f.stage} onChange={set('stage')}><option value="">— none —</option>{STAGES.map(s => <option key={s} value={s}>{STAGE_LABEL[s]}</option>)}</select>
           </Field>
         </div>
         <button className="btn primary" disabled={!f.full_name.trim()} onClick={save}>Add</button>

@@ -1,28 +1,40 @@
-﻿import { audit, must, sb, type Data } from './db'
-import type { FormRow } from './form'
-import { canonicalTitle, extractText, isExpected, parseMinutesText, type ParsedLine, type ParsedMinutes } from './minutes'
-import { candidateNames, matchName, normalise, splitNick, type Candidate, type Match } from './names'
+import { today as todayFn } from './dates'
+import { audit, must, sb, type Data } from './db'
+import { cellText, type FormRow } from './form'
+import { canonicalTitle, extractText, isExpected, isGrlOrKob, parseMinutesText, type ParsedLine, type ParsedMinutes } from './minutes'
+import { candidateNames, matchName, normalise, splitNick, tidyName, type Candidate, type Match } from './names'
+import { isActive } from './rules'
 import type { AppUser, Person, PersonLite, Stage } from './types'
 import { STAGES } from './types'
 
-// â•â• Minutes â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ══ Minutes ═══════════════════════════════════════════════════════
 export type LineReview = { line: ParsedLine; personId: string | null; method: string; suggestions: string[]; skip: boolean }
 export type FileReview = {
   key: string; parsed: ParsedMinutes; date: string; lines: LineReview[]
   dropAbsent: string[]; markLeft: string[]; error?: string
 }
-export type MinutesBatch = { files: FileReview[]; newPeople: Record<string, { name: string; nick: string | null; role: string }> }
+export type MinutesBatch = {
+  files: FileReview[]
+  newPeople: Record<string, { name: string; nick: string | null; role: string }>
+  outsideTerm?: string[]   // file names skipped because their date isn't in the term
+  alreadySaved?: number    // Drive sync: files skipped because that meeting date is saved
+}
 
 export const isTemp = (id: string | null) => !!id && id.startsWith('new:')
 
 /** skipSaved: drop files whose meeting date is already saved (used by Google Drive sync). */
 export async function readMinutes(files: File[], data: Data, skipSaved = false): Promise<MinutesBatch> {
   const saved = new Set(data.meetings.map(m => m.date))
+  const { termStart, termEnd } = data.settings
   const reviews: FileReview[] = []
+  const outsideTerm: string[] = []
+  let alreadySaved = 0
   for (const f of files) {
     try {
       const parsed = parseMinutesText(await extractText(f), f.name)
-      if (skipSaved && parsed.date && saved.has(parsed.date)) continue
+      if (skipSaved && parsed.date && saved.has(parsed.date)) { alreadySaved++; continue }
+      // Other terms' minutes (e.g. "[REF] 18th Meeting … 3rd Term") are reference only.
+      if (parsed.date && (parsed.date < termStart || parsed.date > termEnd)) { outsideTerm.push(f.name); continue }
       reviews.push({ key: f.name, parsed, date: parsed.date ?? '', lines: [], dropAbsent: [], markLeft: [] })
     } catch (e: any) {
       reviews.push({ key: f.name, parsed: parseMinutesText('', f.name), date: '', lines: [], dropAbsent: [], markLeft: [], error: e.message })
@@ -30,7 +42,26 @@ export async function readMinutes(files: File[], data: Data, skipSaved = false):
   }
   // Date order, so role changes and roster joins apply chronologically.
   reviews.sort((a, b) => (a.date || '9').localeCompare(b.date || '9'))
-  return matchBatch(reviews, data)
+  return { ...matchBatch(reviews, data), outsideTerm, alreadySaved }
+}
+
+/** Apply one decision to every line with this name, in every file. choice: person id, 'new' or 'skip'. */
+export function resolveName(batch: MinutesBatch, key: string, choice: string): MinutesBatch {
+  const newPeople = { ...batch.newPeople }
+  const files = batch.files.map(f => ({
+    ...f,
+    lines: f.lines.map(l => {
+      if (normalise(l.line.name) !== key) return l
+      if (choice === 'skip') return { ...l, skip: true }
+      if (choice === 'new') {
+        const tid = 'new:' + key
+        newPeople[tid] ??= { name: l.line.name, nick: l.line.nick, role: l.line.role }
+        return { ...l, personId: tid, method: 'new', skip: false }
+      }
+      return { ...l, personId: choice, method: 'manual', skip: false }
+    }),
+  }))
+  return { ...batch, files, newPeople }
 }
 
 export function matchBatch(files: FileReview[], data: Data): MinutesBatch {
@@ -95,7 +126,7 @@ function firstAppearance(batch: MinutesBatch): Map<string, string> {
   return first
 }
 
-/** Roster members expected at this meeting but in neither list â†’ Absent. */
+/** Roster members expected at this meeting but in neither list → Absent. */
 export function inferredAbsent(batch: MinutesBatch, fileIdx: number, data: Data): { personId: string; role: string }[] {
   const f = batch.files[fileIdx]
   if (!f.date) return []
@@ -158,7 +189,7 @@ export async function commitMinutes(batch: MinutesBatch, data: Data, me: AppUser
   }
   const real = (id: string) => idMap.get(id) ?? id
 
-  // 2. Meetings + attendance (same date â†’ replace).
+  // 2. Meetings + attendance (same date → replace).
   for (const [i, f] of files.entries()) {
     must(await sb.from('meeting').delete().eq('date', f.date))
     const m = must(await sb.from('meeting').insert({ date: f.date, ordinal: f.parsed.ordinal, source_file: f.key, batch_id: b.id }).select('id').single())!
@@ -222,7 +253,7 @@ export async function undoBatch(batchId: string) {
   await audit('undo_import', { batch: batchId })
 }
 
-// â•â• Form responses â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ══ Form responses ════════════════════════════════════════════════
 export type FormPlanRow = {
   row: FormRow
   target: string | null          // existing person id (auto-matched)
@@ -337,3 +368,123 @@ export async function commitForm(plan: FormPlanRow[], data: Data, me: AppUser) {
   await audit('import_form', summary)
   return summary
 }
+
+// ══ Masterlist (current members and roles) ════════════════════════
+export type RosterRow = { name: string; nick: string | null; role: string; personId: string | null; method: string; suggestions: string[]; skip: boolean }
+export type RosterPlan = {
+  rows: RosterRow[]
+  newPeople: Record<string, { name: string; nick: string | null }>
+  notListed: string[]      // active GRLs/KOBs from the minutes who aren't in the masterlist (left?)
+  formObservers: string[]  // the form says Observer, but they're in neither the masterlist nor the minutes
+}
+
+const NAME_HEADER = /^\s*(full\s*)?name\s*$/i
+
+/** Finds the Name and Role columns. Without a header, assumes Name then Role. */
+export function parseRosterTable(table: unknown[][]): { name: string; role: string }[] {
+  const h = table.findIndex(r => r.some(c => NAME_HEADER.test(cellText(c))))
+  const header = h >= 0 ? table[h].map(cellText) : []
+  const nameCol = h >= 0 ? header.findIndex(c => NAME_HEADER.test(c)) : 0
+  let roleCol = header.findIndex(c => /role|position|appointment|designation|status/i.test(c))
+  if (roleCol < 0) roleCol = nameCol + 1
+  return table.slice(h + 1)
+    .map(r => ({ name: cellText(r[nameCol]).replace(/\s+/g, ' '), role: canonicalTitle(cellText(r[roleCol])) ?? '' }))
+    .filter(r => r.name && r.role)
+}
+
+export function planRoster(rows: { name: string; role: string }[], data: Data, today = todayFn()): RosterPlan {
+  const people = data.people as Person[]
+  const cands: Candidate[] = people.map(p => ({ id: p.id, names: candidateNames(p) }))
+  const newPeople: RosterPlan['newPeople'] = {}
+  const used = new Set<string>()
+  const out: RosterRow[] = rows.map(r => {
+    const { name, nick } = splitNick(tidyName(r.name))
+    const full = nick ? `${name} ${nick}` : name
+    let m: Match = matchName(full, cands)
+    if (!m.id && nick) { const m2 = matchName(name, cands); m = m2.id ? m2 : { ...m, suggestions: [...new Set([...m.suggestions, ...m2.suggestions])] } }
+    if (m.id && used.has(m.id)) return { name, nick, role: r.role, personId: null, method: 'conflict', suggestions: [m.id], skip: false }
+    if (!m.id && !m.suggestions.length) {
+      const tid = 'new:' + normalise(name)
+      newPeople[tid] = { name, nick }
+      return { name, nick, role: r.role, personId: tid, method: 'new', suggestions: [], skip: false }
+    }
+    if (m.id) used.add(m.id)
+    return { name, nick, role: r.role, personId: m.id, method: m.method, suggestions: m.suggestions, skip: false }
+  })
+  return { rows: out, newPeople, ...rosterGaps(out, data, today) }
+}
+
+export function rosterGaps(rows: RosterRow[], data: Data, today = todayFn()) {
+  const listed = new Set(rows.filter(r => !r.skip && r.personId).map(r => r.personId!))
+  const people = data.people as Person[]
+  return {
+    notListed: people.filter(p => isActive(p, today) && isGrlOrKob(p.role_title) && !listed.has(p.id)).map(p => p.id),
+    formObservers: people.filter(p => p.stage === 'observer' && !p.role_title && !p.off_ramp && !listed.has(p.id)).map(p => p.id),
+  }
+}
+
+/** Name → person decision applied to every row with that name. choice: person id, 'new' or 'skip'. */
+export function resolveRosterRow(plan: RosterPlan, i: number, choice: string, data: Data): RosterPlan {
+  const newPeople = { ...plan.newPeople }
+  const rows = plan.rows.map((r, j) => {
+    if (j !== i) return r
+    if (choice === 'skip') return { ...r, skip: true }
+    if (choice === 'new') {
+      const tid = 'new:' + normalise(r.name)
+      newPeople[tid] ??= { name: r.name, nick: r.nick }
+      return { ...r, personId: tid, method: 'new', skip: false }
+    }
+    return { ...r, personId: choice, method: 'manual', skip: false }
+  })
+  return { ...plan, rows, newPeople, ...rosterGaps(rows, data) }
+}
+
+export async function commitRoster(plan: RosterPlan, data: Data, me: AppUser, opts: { markLeft: string[]; addObservers: string[] }) {
+  const s = data.settings, today = todayFn()
+  const people = new Map((data.people as Person[]).map(p => [p.id, p]))
+  const rows = plan.rows.filter(r => !r.skip && r.personId)
+  const joinedNow = new Map<string, string>() // person id → role, for people who start being expected now
+
+  // 1. New people (on the roster from the term start).
+  const temps = [...new Set(rows.filter(r => isTemp(r.personId)).map(r => r.personId!))]
+  if (temps.length) {
+    const created = must(await sb.from('person').insert(temps.map(t => {
+      const n = plan.newPeople[t], row = rows.find(r => r.personId === t)!
+      return { full_name: n.name, preferred_name: n.nick, aliases: n.nick ? [`${n.name} ${n.nick}`, n.nick] : [], role_title: row.role, roster_joined_on: s.termStart }
+    })).select('id')) as { id: string }[]
+    temps.forEach((t, i) => joinedNow.set(created[i].id, rows.find(r => r.personId === t)!.role))
+  }
+
+  // 2. Existing people: the masterlist sets the current role.
+  let roleChanges = 0
+  for (const r of rows.filter(x => !isTemp(x.personId))) {
+    const p = people.get(r.personId!)!
+    const patch: Partial<Person> = {}
+    if (p.role_title !== r.role) { patch.role_title = r.role; roleChanges++ }
+    if (!p.roster_joined_on) { patch.roster_joined_on = s.termStart; joinedNow.set(p.id, r.role) }
+    if (r.nick && !p.aliases.some(a => normalise(a) === normalise(r.nick!))) patch.aliases = [...p.aliases, r.nick]
+    if (Object.keys(patch).length) must(await sb.from('person').update(patch).eq('id', p.id))
+  }
+
+  // 3. Observers known only from the form.
+  for (const id of opts.addObservers) {
+    must(await sb.from('person').update({ role_title: 'Observer', roster_joined_on: people.get(id)?.roster_joined_on ?? today }).eq('id', id))
+  }
+  // 4. People no longer listed.
+  for (const id of opts.markLeft) {
+    must(await sb.from('person').update({ roster_left_on: today, left_reason: 'Not in the masterlist' }).eq('id', id))
+  }
+
+  // 5. Newly expected people missed every saved meeting since the term start: record those as Absent.
+  const has = new Set(data.attendance.map(a => `${a.meeting_id}|${a.person_id}`))
+  const absent = [...joinedNow].filter(([, role]) => isExpected(role)).flatMap(([pid, role]) =>
+    data.meetings.filter(m => m.date >= s.termStart && !has.has(`${m.id}|${pid}`))
+      .map(m => ({ meeting_id: m.id, person_id: pid, status: 'absent', role_title: role, raw_line: null })))
+  if (absent.length) must(await sb.from('attendance').insert(absent))
+
+  const summary = { listed: rows.length, created: temps.length, roleChanges, observersAdded: opts.addObservers.length, markedLeft: opts.markLeft.length }
+  must(await sb.from('import_batch').insert({ kind: 'roster', created_by: me.email, summary }))
+  await audit('import_roster', summary)
+  return summary
+}
+

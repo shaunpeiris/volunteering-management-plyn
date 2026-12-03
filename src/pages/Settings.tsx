@@ -19,10 +19,21 @@ export default function SettingsPage() {
     <Field label={label}><input type="number" step={step} value={s[k] as number} onChange={e => set(k, Number(e.target.value) as any)} /></Field>
   )
   const save = () => run(() => saveSettings(s), 'Settings saved')
+  const [name, setName] = useState(me.name)
+  // Reload so the greeting, composer and previews all pick up the new name.
+  const saveName = () => run(async () => { must(await sb.from('app_user').update({ name: name.trim() }).eq('email', me.email)); location.reload() })
 
   return (
     <>
       <h1>Settings</h1>
+      <section className="card stack">
+        <h2>Your name</h2>
+        <p className="small muted">Used as the sender in messages ("I'm {me.name} from…") and in the contact log.</p>
+        <div className="row" style={{ flexWrap: 'nowrap' }}>
+          <input value={name} onChange={e => setName(e.target.value)} aria-label="Your name" />
+          <button className="btn primary" disabled={!name.trim() || name.trim() === me.name} onClick={saveName}>Save</button>
+        </div>
+      </section>
       {isVm && (
         <section className="card stack">
           <h2>Schedule</h2>
@@ -78,8 +89,9 @@ export default function SettingsPage() {
           </details>
           <Field label="Google OAuth Client ID"><input value={s.google.clientId} placeholder="1234567890-abc….apps.googleusercontent.com" onChange={e => set('google', { ...s.google, clientId: e.target.value.trim() })} /></Field>
           <Field label="Sign-up response sheet link"><input value={s.google.sheetUrl} placeholder="https://docs.google.com/spreadsheets/d/…" onChange={e => set('google', { ...s.google, sheetUrl: e.target.value.trim() })} /></Field>
+          <Field label="Member masterlist link (Name + Role)"><input value={s.google.masterlistUrl} placeholder="https://docs.google.com/spreadsheets/d/…" onChange={e => set('google', { ...s.google, masterlistUrl: e.target.value.trim() })} /></Field>
           <Field label="Meeting minutes folder link"><input value={s.google.folderUrl} placeholder="https://drive.google.com/drive/folders/…" onChange={e => set('google', { ...s.google, folderUrl: e.target.value.trim() })} /></Field>
-          {[s.google.sheetUrl, s.google.folderUrl].some(u => u && !idFromUrl(u)) && <div className="banner small">One of the links doesn't look like a Google Sheets/Drive link.</div>}
+          {[s.google.sheetUrl, s.google.masterlistUrl, s.google.folderUrl].some(u => u && !idFromUrl(u)) && <div className="banner small">One of the links doesn't look like a Google Sheets/Drive link.</div>}
           {!!s.google.ignored.length && (
             <div>
               <div className="label">Files skipped in syncs</div>
