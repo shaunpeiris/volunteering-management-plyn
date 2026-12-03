@@ -1,7 +1,8 @@
-import { useState, type DragEvent, type ReactNode } from 'react'
+import { useEffect, useState, type DragEvent, type ReactNode } from 'react'
 import { useApp } from '../App'
 import { fmt } from '../lib/dates'
-import type { Data } from '../lib/db'
+import { saveSettings, type Data } from '../lib/db'
+import { downloadFile, driveFileName, fetchSheet, googleToken, listMinutes, loadGoogle } from '../lib/google'
 import { parseFormRows, type FormParseResult } from '../lib/form'
 import {
   batchProblems, commitForm, commitMinutes, inferredAbsent, isTemp, planForm, readMinutes, remap, undoBatch,
@@ -12,16 +13,59 @@ import { termYearOf } from '../lib/rules'
 import type { Person } from '../lib/types'
 
 export default function Upload() {
+  const { ctx, data, toast, isAdmin } = useApp()
   const [tab, setTab] = useState<'minutes' | 'form' | 'history'>('minutes')
+  const [incoming, setIncoming] = useState<{ minutes: File[] | null; form: File | null }>({ minutes: null, form: null })
+  const [syncing, setSyncing] = useState('')
+  const g = ctx.s.google
+  const ready = !!g.clientId && !!(g.sheetUrl || g.folderUrl)
+
+  const sync = async () => {
+    setSyncing('Connecting to Google…')
+    try {
+      const token = await googleToken(g.clientId)
+      let form: File | null = null
+      const minutes: File[] = []
+      if (g.sheetUrl) { setSyncing('Reading the sign-up sheet…'); form = await fetchSheet(g.sheetUrl, token) }
+      if (g.folderUrl) {
+        setSyncing('Checking the minutes folder…')
+        const saved = new Set(data.meetings.map(m => m.source_file))
+        const todo = (await listMinutes(g.folderUrl, token)).filter(f => !saved.has(driveFileName(f)) && !g.ignored.includes(driveFileName(f)))
+        for (const [i, f] of todo.entries()) {
+          setSyncing(`Downloading minutes ${i + 1} of ${todo.length}…`)
+          minutes.push(await downloadFile(f, token))
+        }
+      }
+      setIncoming({ form, minutes: minutes.length ? minutes : null })
+      setTab(form ? 'form' : 'minutes')
+      toast(`${form ? 'Sheet loaded. ' : ''}${minutes.length ? `${minutes.length} minutes file(s) to check.` : 'No new minutes in Drive.'}`)
+    } catch (e: any) { toast('⚠️ ' + e.message) }
+    setSyncing('')
+  }
+
+  useEffect(() => { if (ready) loadGoogle().catch(() => undefined) }, [ready])
+  // Home's "Sync from Google" button links here with ?sync.
+  useEffect(() => {
+    if (ready && location.hash.includes('sync')) { history.replaceState(null, '', '#/upload'); sync() }
+  }, []) // eslint-disable-line
+
+  const dot = (n: unknown) => (n ? ' •' : '')
   return (
     <>
-      <h1>Upload</h1>
+      <div className="spread" style={{ marginBottom: 12 }}>
+        <h1 style={{ margin: 0 }}>Upload</h1>
+        {ready
+          ? <button className="btn primary" disabled={!!syncing} onClick={sync}>{syncing || 'Sync from Google'}</button>
+          : <a className="small" href="#/settings">{isAdmin ? 'Connect Google Drive in Settings to sync automatically →' : ''}</a>}
+      </div>
       <div className="tabs" role="tablist">
-        <button className={tab === 'minutes' ? 'on' : ''} onClick={() => setTab('minutes')}>Meeting minutes</button>
-        <button className={tab === 'form' ? 'on' : ''} onClick={() => setTab('form')}>Form responses</button>
+        <button className={tab === 'minutes' ? 'on' : ''} onClick={() => setTab('minutes')}>Meeting minutes{dot(incoming.minutes)}</button>
+        <button className={tab === 'form' ? 'on' : ''} onClick={() => setTab('form')}>Form responses{dot(incoming.form)}</button>
         <button className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')}>Import history</button>
       </div>
-      {tab === 'minutes' ? <Minutes /> : tab === 'form' ? <FormImport /> : <History />}
+      {tab === 'minutes' ? <Minutes incoming={incoming.minutes} onTaken={() => setIncoming(i => ({ ...i, minutes: null }))} />
+        : tab === 'form' ? <FormImport incoming={incoming.form} onTaken={() => setIncoming(i => ({ ...i, form: null }))} />
+          : <History />}
     </>
   )
 }
@@ -39,15 +83,30 @@ function Drop({ accept, multiple, onFiles, label }: { accept: string; multiple?:
 }
 
 // ══ Minutes ═══════════════════════════════════════════════════════
-function Minutes() {
-  const { data, me, run, toast } = useApp()
+type IncomingProps<T> = { incoming: T | null; onTaken: () => void }
+
+function Minutes({ incoming, onTaken }: IncomingProps<File[]>) {
+  const { data, me, run, toast, ctx } = useApp()
   const [batch, setBatch] = useState<MinutesBatch | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const onFiles = async (files: File[]) => {
+  const onFiles = async (files: File[], fromDrive = false) => {
     setBusy(true)
-    try { setBatch(await readMinutes(files.filter(f => /\.(docx|pdf)$/i.test(f.name)), data)) } catch (e: any) { toast('⚠️ ' + e.message) }
+    try {
+      const b = await readMinutes(files.filter(f => /\.(docx|pdf)$/i.test(f.name)), data, fromDrive)
+      if (!b.files.length) toast(fromDrive ? 'Every meeting in Drive is already saved.' : 'No .docx or .pdf files selected.')
+      setBatch(b.files.length ? b : null)
+    } catch (e: any) { toast('⚠️ ' + e.message) }
     setBusy(false)
+  }
+  useEffect(() => { if (incoming) { onTaken(); onFiles(incoming, true) } }, [incoming]) // eslint-disable-line
+
+  // "Don't import": drop the file now and skip it in future Drive syncs (e.g. Term 3 reference minutes).
+  const remove = (i: number) => {
+    const name = batch!.files[i].key
+    const files = batch!.files.filter((_, j) => j !== i)
+    setBatch(files.length ? { ...batch!, files } : null)
+    if (!ctx.s.google.ignored.includes(name)) run(() => saveSettings({ ...ctx.s, google: { ...ctx.s.google, ignored: [...ctx.s.google.ignored, name] } }))
   }
   if (!batch) return (
     <>
@@ -64,7 +123,7 @@ function Minutes() {
   })
   return (
     <>
-      {batch.files.map((f, i) => <FileCard key={f.key} batch={batch} idx={i} setBatch={setBatch} data={data} />)}
+      {batch.files.map((f, i) => <FileCard key={f.key} batch={batch} idx={i} setBatch={setBatch} data={data} onRemove={() => remove(i)} />)}
       <div className="card" style={{ position: 'sticky', bottom: 'calc(var(--nav-h) + 8px)', zIndex: 5 }}>
         {problems.length ? <div className="small" style={{ marginBottom: 8 }}>{problems.map(p => <div key={p}>⚠️ {p}</div>)}</div>
           : <div className="small muted" style={{ marginBottom: 8 }}>Everything is matched. Ready to save.</div>}
@@ -77,11 +136,12 @@ function Minutes() {
   )
 }
 
-function FileCard({ batch, idx, setBatch, data }: { batch: MinutesBatch; idx: number; setBatch: (b: MinutesBatch) => void; data: Data }) {
+function FileCard({ batch, idx, setBatch, data, onRemove }: { batch: MinutesBatch; idx: number; setBatch: (b: MinutesBatch) => void; data: Data; onRemove: () => void }) {
   const { ctx, person } = useApp()
   const f = batch.files[idx]
   const [tab, setTab] = useState<'matched' | 'review' | 'new' | 'absent' | 'excluded'>('review')
-  if (f.error) return <div className="card"><b>{f.key}</b><div className="banner red" style={{ marginTop: 8 }}>{f.error}</div></div>
+  const removeBtn = <button className="btn sm ghost" onClick={onRemove} title="Skip this file now and in future Google Drive syncs">Don't import</button>
+  if (f.error) return <div className="card"><div className="spread"><b>{f.key}</b>{removeBtn}</div><div className="banner red" style={{ marginTop: 8 }}>{f.error}</div></div>
 
   const update = (fn: (fr: typeof f) => void) => {
     const files = batch.files.map((x, i) => (i === idx ? { ...x, lines: [...x.lines], dropAbsent: [...x.dropAbsent], markLeft: [...x.markLeft] } : x))
@@ -149,9 +209,12 @@ function FileCard({ batch, idx, setBatch, data }: { batch: MinutesBatch; idx: nu
           <h2 style={{ marginBottom: 4 }}>{f.parsed.ordinal ? `${f.parsed.ordinal}th meeting` : 'Meeting'} · {f.date ? fmt(f.date, true) : 'date?'}</h2>
           <div className="small muted">{f.key}</div>
         </div>
-        <label className="field" style={{ width: 170 }}><span className="label">Meeting date</span>
-          <input type="date" value={f.date} onChange={e => update(fr => { fr.date = e.target.value })} />
-        </label>
+        <div className="row">
+          <label className="field" style={{ width: 170 }}><span className="label">Meeting date</span>
+            <input type="date" value={f.date} onChange={e => update(fr => { fr.date = e.target.value })} />
+          </label>
+          {removeBtn}
+        </div>
       </div>
       <p className="small">{count('present')} present · {count('apologies')} absent with apologies · {absent.length - f.dropAbsent.length} absent (not listed) · {f.parsed.staff.length} staff excluded</p>
       {f.parsed.warnings.map(w => <div key={w} className="banner small">{w}</div>)}
@@ -201,12 +264,13 @@ function FileCard({ batch, idx, setBatch, data }: { batch: MinutesBatch; idx: nu
 }
 
 // ══ Form responses ════════════════════════════════════════════════
-function FormImport() {
+function FormImport({ incoming, onTaken }: IncomingProps<File>) {
   const { data, me, run, toast, person } = useApp()
   const [parsed, setParsed] = useState<FormParseResult | null>(null)
   const [plan, setPlan] = useState<FormPlanRow[] | null>(null)
+  useEffect(() => { if (incoming) { onTaken(); onFiles([incoming], true) } }, [incoming]) // eslint-disable-line
 
-  const onFiles = async (files: File[]) => {
+  const onFiles = async (files: File[], fromSync = false) => {
     const file = files[0]
     if (!file) return
     try {
@@ -216,8 +280,10 @@ function FormImport() {
       const sheetName = wb.SheetNames.find(n => /form responses/i.test(n)) ?? wb.SheetNames[0]
       const table = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[sheetName], { header: 1, raw: true, defval: '' })
       const r = parseFormRows(table)
+      const p = planForm(r.rows, data)
+      if (fromSync && p.every(x => x.alreadyImported)) return toast('No new sign-ups in the sheet.')
       setParsed(r)
-      setPlan(planForm(r.rows, data))
+      setPlan(p)
     } catch (e: any) { toast('⚠️ ' + e.message) }
   }
   if (!plan || !parsed) return (

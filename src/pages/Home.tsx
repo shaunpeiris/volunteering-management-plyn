@@ -76,6 +76,12 @@ function Inbox() {
 
   return (
     <>
+      {ctx.s.google.clientId && (ctx.s.google.sheetUrl || ctx.s.google.folderUrl) && (
+        <div className="banner blue row">
+          <span className="grow">Pull new sign-ups and minutes from Google Drive.</span>
+          <a className="btn sm" href="#/upload?sync">Sync from Google</a>
+        </div>
+      )}
       {reminder && (
         <div className="banner row">
           <span className="grow">No minutes uploaded for the {fmt(reminder.date)} meeting yet.</span>

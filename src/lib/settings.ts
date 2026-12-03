@@ -18,6 +18,7 @@ export type Settings = {
   nextBrief: string
   links: { telegram_channel: string; telegram_group: string; pa_form_link: string; faq_link: string }
   templates: Record<string, string> // overrides of the default template text
+  google: { clientId: string; sheetUrl: string; folderUrl: string; ignored: string[] }
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -45,6 +46,7 @@ export const DEFAULT_SETTINGS: Settings = {
     faq_link: 'tinyurl.com/PLYN-AV',
   },
   templates: {},
+  google: { clientId: '', sheetUrl: '', folderUrl: '', ignored: [] },
 }
 
 export const withDefaults = (data: Partial<Settings> | null | undefined): Settings => ({
@@ -52,4 +54,5 @@ export const withDefaults = (data: Partial<Settings> | null | undefined): Settin
   ...(data ?? {}),
   links: { ...DEFAULT_SETTINGS.links, ...(data?.links ?? {}) },
   templates: { ...(data?.templates ?? {}) },
+  google: { ...DEFAULT_SETTINGS.google, ...(data?.google ?? {}) },
 })

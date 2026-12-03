@@ -46,7 +46,7 @@ const PAGES: { id: string; label: string; vmOnly?: boolean; el: () => ReactNode 
 ]
 
 function useHash() {
-  const read = () => location.hash.replace(/^#\/?/, '') || 'home'
+  const read = () => location.hash.replace(/^#\/?/, '').split('?')[0] || 'home'
   const [h, setH] = useState(read)
   useEffect(() => {
     const on = () => setH(read())

@@ -96,5 +96,8 @@ Code map: `src/lib/` holds the pure logic (`minutes.ts` parser, `names.ts` match
 - To hand over: add the new team in **Settings → Users** (Admin role), then remove the old one.
 - **Settings → Data → Full export** downloads every table as one xlsx at any time.
 
+## Google Drive sync
+**Settings → Google Drive sync**: paste a Google OAuth Client ID (the steps are shown in the app), the sign-up sheet link, and the minutes folder link. **Upload → Sync from Google** then reads the sheet (new sign-ups only) and any minutes not yet saved, and opens the usual review screen. Access is read-only, straight from the browser to Google; no server is involved. **Don't import** on a minutes file skips it in future syncs.
+
 ## Not built yet (from the plan's later phases)
-Google Sheet/Drive auto-sync, Pipeline Kanban drag-and-drop (edit the stage on the profile instead), weekly email digest, OCR for scanned PDFs (upload the .docx), term rollover wizard, funnel/source analytics, and events tracking (deferred by decision).
+Pipeline Kanban drag-and-drop (edit the stage on the profile instead), weekly email digest, OCR for scanned PDFs (upload the .docx), term rollover wizard, funnel/source analytics, and events tracking (deferred by decision).

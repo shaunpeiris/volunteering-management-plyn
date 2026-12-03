@@ -15,11 +15,14 @@ export type MinutesBatch = { files: FileReview[]; newPeople: Record<string, { na
 
 export const isTemp = (id: string | null) => !!id && id.startsWith('new:')
 
-export async function readMinutes(files: File[], data: Data): Promise<MinutesBatch> {
+/** skipSaved: drop files whose meeting date is already saved (used by Google Drive sync). */
+export async function readMinutes(files: File[], data: Data, skipSaved = false): Promise<MinutesBatch> {
+  const saved = new Set(data.meetings.map(m => m.date))
   const reviews: FileReview[] = []
   for (const f of files) {
     try {
       const parsed = parseMinutesText(await extractText(f), f.name)
+      if (skipSaved && parsed.date && saved.has(parsed.date)) continue
       reviews.push({ key: f.name, parsed, date: parsed.date ?? '', lines: [], dropAbsent: [], markLeft: [] })
     } catch (e: any) {
       reviews.push({ key: f.name, parsed: parseMinutesText('', f.name), date: '', lines: [], dropAbsent: [], markLeft: [], error: e.message })

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { docxXmlToText, parseMinutesText, roleCat } from './minutes'
 import { matchName } from './names'
 import { parseContactedBy, parseFormRows } from './form'
+import { driveFileName, idFromUrl } from './google'
 import { DEFAULT_SETTINGS as S } from './settings'
 import { buildCtx, classifyGrl, computeFlags, grlStats, observerStats, plannedMeetings, termYearOf, termYears } from './rules'
 import type { Attendance, Meeting, PersonLite } from './types'
@@ -116,6 +117,17 @@ describe('form import', () => {
   })
   it('parses DDMMYYYY contact dates', () => {
     expect(parseContactedBy('Kim 23022026')).toMatchObject({ by: 'Kim', on: '2026-02-23' })
+  })
+})
+
+describe('google links', () => {
+  it('extracts ids from sheet/folder/file links', () => {
+    const id = '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789'
+    expect(idFromUrl(`https://docs.google.com/spreadsheets/d/${id}/edit#gid=0`)).toBe(id)
+    expect(idFromUrl(`https://drive.google.com/drive/folders/${id}?usp=sharing`)).toBe(id)
+    expect(idFromUrl(`https://drive.google.com/open?id=${id}`)).toBe(id)
+    expect(idFromUrl('not a link')).toBeNull()
+    expect(driveFileName({ id, name: '10th Meeting (05 Nov 2026)', mimeType: 'application/vnd.google-apps.document' })).toBe('10th Meeting (05 Nov 2026).docx')
   })
 })
 

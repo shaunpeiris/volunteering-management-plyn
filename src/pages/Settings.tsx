@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useApp } from '../App'
 import { fmt } from '../lib/dates'
 import { audit, configured, must, saveSettings, sb, selectAll } from '../lib/db'
+import { idFromUrl } from '../lib/google'
 import { exportLocal, importLocal } from '../lib/local'
 import type { Settings } from '../lib/settings'
 import type { Role } from '../lib/types'
@@ -56,6 +57,40 @@ export default function SettingsPage() {
             </div>
           )}
           <button className="btn primary" onClick={save}>Save schedule</button>
+        </section>
+      )}
+
+      {isVm && (
+        <section className="card stack">
+          <h2>Google Drive sync</h2>
+          <p className="small muted">Lets <b>Upload → Sync from Google</b> read the sign-up sheet and the minutes folder directly. Read-only: the app never changes your Drive.</p>
+          <details className="small">
+            <summary style={{ cursor: 'pointer', fontWeight: 600 }}>One-time setup: get a Client ID (about 5 minutes)</summary>
+            <ol style={{ paddingLeft: 18, lineHeight: 1.6 }}>
+              <li>Open <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">Google Cloud Console</a> and create a project (e.g. "PLYN VM Hub").</li>
+              <li>Enable the <a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" rel="noreferrer">Google Drive API</a> for that project.</li>
+              <li>Open <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noreferrer">Google Auth Platform</a> → Get started: app name "PLYN VM Hub", audience <b>External</b>, your email as contact.</li>
+              <li>Under <b>Audience → Test users</b>, add the Google accounts that will sync (yours, the VM team).</li>
+              <li>Under <b>Clients → Create client</b>: type <b>Web application</b>, and add this to <b>Authorized JavaScript origins</b>: <code>{location.origin}</code>{location.origin.includes('localhost') ? '' : ' (and http://localhost:5173 if you also run it locally)'}.</li>
+              <li>Copy the <b>Client ID</b> (ends in <code>.apps.googleusercontent.com</code>) and paste it below.</li>
+            </ol>
+            <p>When you first sync, Google will warn "Google hasn't verified this app". Click <b>Continue</b>; it's your own project.</p>
+          </details>
+          <Field label="Google OAuth Client ID"><input value={s.google.clientId} placeholder="1234567890-abc….apps.googleusercontent.com" onChange={e => set('google', { ...s.google, clientId: e.target.value.trim() })} /></Field>
+          <Field label="Sign-up response sheet link"><input value={s.google.sheetUrl} placeholder="https://docs.google.com/spreadsheets/d/…" onChange={e => set('google', { ...s.google, sheetUrl: e.target.value.trim() })} /></Field>
+          <Field label="Meeting minutes folder link"><input value={s.google.folderUrl} placeholder="https://drive.google.com/drive/folders/…" onChange={e => set('google', { ...s.google, folderUrl: e.target.value.trim() })} /></Field>
+          {[s.google.sheetUrl, s.google.folderUrl].some(u => u && !idFromUrl(u)) && <div className="banner small">One of the links doesn't look like a Google Sheets/Drive link.</div>}
+          {!!s.google.ignored.length && (
+            <div>
+              <div className="label">Files skipped in syncs</div>
+              <div className="row" style={{ marginTop: 6 }}>
+                {s.google.ignored.map(n => (
+                  <span key={n} className="badge">{n}<button className="linkbtn" aria-label={`Stop skipping ${n}`} onClick={() => set('google', { ...s.google, ignored: s.google.ignored.filter(x => x !== n) })}>✕</button></span>
+                ))}
+              </div>
+            </div>
+          )}
+          <button className="btn primary" onClick={save}>Save Google settings</button>
         </section>
       )}
 
