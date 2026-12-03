@@ -46,7 +46,14 @@ export const DEFAULT_SETTINGS: Settings = {
     faq_link: 'tinyurl.com/PLYN-AV',
   },
   templates: {},
-  google: { clientId: '', sheetUrl: '', folderUrl: '', ignored: [] },
+  // PLYN's own Google project and Drive files. Safe to publish: the Client ID is public by design,
+  // and the links only open for Google accounts the files are shared with.
+  google: {
+    clientId: '760441862638-ogq03ik88ktg1n0c3gjlg4ukhq0d1tda.apps.googleusercontent.com',
+    sheetUrl: 'https://docs.google.com/spreadsheets/d/1zxvr4jHg-yAo3Gy-qXG7t2rdKskXEuET2lPZ9Nm-MNI/edit',
+    folderUrl: 'https://drive.google.com/drive/folders/1b-eWUZH1jzj7scfp39SeX5TxrmQ15kpV',
+    ignored: [],
+  },
 }
 
 export const withDefaults = (data: Partial<Settings> | null | undefined): Settings => ({
@@ -54,5 +61,11 @@ export const withDefaults = (data: Partial<Settings> | null | undefined): Settin
   ...(data ?? {}),
   links: { ...DEFAULT_SETTINGS.links, ...(data?.links ?? {}) },
   templates: { ...(data?.templates ?? {}) },
-  google: { ...DEFAULT_SETTINGS.google, ...(data?.google ?? {}) },
+  // A blank saved field falls back to the default, so earlier empty saves don't hide the defaults.
+  google: {
+    clientId: data?.google?.clientId || DEFAULT_SETTINGS.google.clientId,
+    sheetUrl: data?.google?.sheetUrl || DEFAULT_SETTINGS.google.sheetUrl,
+    folderUrl: data?.google?.folderUrl || DEFAULT_SETTINGS.google.folderUrl,
+    ignored: data?.google?.ignored ?? [],
+  },
 })
