@@ -101,8 +101,10 @@ export function classifyGrl(M: number, allowed: number): GrlStatus {
 
 /** Attendance over a period (normally the whole term). P = meetings held + meetings still expected. */
 export function grlStats(p: PersonLite, ty: Range, ctx: Ctx): GrlStats {
-  const rows = (ctx.rowsByPerson.get(p.id) ?? []).filter(r =>
-    r.date >= ty.start && r.date <= ty.end && r.status !== 'not_expected' && isGrlOrKob(r.role_title))
+  // Every meeting from their first listing as GRL/KOB counts, even if one listing (e.g. apologies) shows another role.
+  const all = (ctx.rowsByPerson.get(p.id) ?? []).filter(r => r.date >= ty.start && r.date <= ty.end && r.status !== 'not_expected')
+  const firstGrl = all.find(r => isGrlOrKob(r.role_title))?.date
+  const rows = firstGrl ? all.filter(r => r.date >= firstGrl) : []
   const H = rows.length
   const A = rows.filter(r => r.status === 'present').length
   const closed = ctx.today > ty.end

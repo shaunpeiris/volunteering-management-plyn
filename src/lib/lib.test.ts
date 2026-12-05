@@ -396,6 +396,12 @@ describe('rules', () => {
     const ctx = buildCtx({ settings: S, people: [person('a', 'Member')], meetings: ms, attendance: rows }, '2026-05-08')
     expect(grlStats(ctx.people[0], termYears(S)[0], ctx)).toMatchObject({ H: 1, P: 4, required: 2, allowed: 2 })
   })
+  it('once GRL, a meeting listed with another role (e.g. in apologies) still counts', () => {
+    const ms = mtg(Y1_DATES.slice(0, 4))
+    const rows = [...att(ms.slice(0, 2), 'a', ['present', 'present']), ...att(ms.slice(2, 3), 'a', ['absent_apologies'], 'Volunteer'), ...att(ms.slice(3), 'a', ['present'])]
+    const ctx = buildCtx({ settings: S, people: [person('a', 'Member')], meetings: ms, attendance: rows }, '2026-02-10')
+    expect(grlStats(ctx.people[0], termYears(S)[0], ctx)).toMatchObject({ H: 4, A: 3 })
+  })
   it('observer window starts at the first Observer meeting and is inclusive: 15 Jan → 15 Jul; 16 Jul does not count', () => {
     const ms = mtg(['2026-01-15', '2026-07-15', '2026-07-16'])
     const p = person('o', 'Observer', '2026-01-15')

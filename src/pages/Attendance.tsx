@@ -37,10 +37,11 @@ function Meetings() {
     const rows = (ctx.rowsByPerson.get(p.id) ?? []).filter(r => r.status !== 'not_expected')
     let A = rows.filter(r => r.status === 'present').length, H = rows.length
     const cat = roleCat(p.role_title)
-    let left = '', status = ''
+    let left = '', status = '', since = ''
     if ((cat === 'grl' || cat === 'kob') && isActive(p, ctx.today)) {
-      // Same numbers as the status: meetings as GRL/KOB only (earlier Observer meetings don't count here).
+      // Same numbers as the status: from their first meeting as GRL/KOB (earlier Observer meetings don't count here).
       const g = grlStats(p, term, ctx)
+      if (g.H < H) since = `as ${cat.toUpperCase()} since ${fmt(rows[H - g.H].date)}`
       A = g.A; H = g.H
       left = g.closed ? '' : String(Math.max(0, g.missesLeft))
       status = GRL_LABEL[g.status]
@@ -48,7 +49,7 @@ function Meetings() {
       const o = observerStats(p, ctx)
       status = `${OBS_LABEL[o.status]} (${observerProgress(o.attended, s.observerRequired)})`
     }
-    return { A, H, rate: H ? Math.round((A / H) * 100) + '%' : '', left, status }
+    return { A, H, rate: H ? Math.round((A / H) * 100) + '%' : '', left, status, since }
   }
 
   return (
@@ -63,7 +64,7 @@ function Meetings() {
       <MonthList />
       <p className="small muted">
         Whole {s.termName} ({fmt(s.termStart)} to {fmt(s.termEnd)}), from the names in the minutes. "Attended" counts meetings held from the term start
-        (or when the person first appears) until today. ● present · ◐ absent with apologies · ○ not listed. <b>◐ and ○ both count as absent.</b> Tap a name for details.
+        (or when the person first appears) until today; for GRLs and KOBs, from their first meeting in that role. ● present · ◐ absent with apologies · ○ not listed. <b>◐ and ○ both count as absent.</b> Tap a name for details.
       </p>
       {!meetings.length ? <div className="card muted">{cache.syncedAt ? 'No meeting minutes found for this term.' : 'Sync from Home to read the minutes folder.'}</div> : (
         <div className="card flush scroll">
@@ -91,7 +92,7 @@ function Meetings() {
                           const [sym, cls] = c ? SYMBOL[c.status] : ['', '']
                           return <td key={m.id} className={`cell ${cls}`} title={c ? `${fmt(m.date)}: ${c.status.replace('_', ' ')}` : ''}>{sym}</td>
                         })}
-                        <td>{sm.A} of {sm.H}</td><td>{sm.rate}</td><td>{sm.left}</td><td>{sm.status}</td>
+                        <td>{sm.A} of {sm.H}{sm.since && <div className="small muted">{sm.since}</div>}</td><td>{sm.rate}</td><td>{sm.left}</td><td>{sm.status}</td>
                       </tr>
                     )
                   }),

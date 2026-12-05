@@ -3,6 +3,11 @@
 Versions follow MAJOR.MINOR.PATCH: **major** = how the app works changes, **minor** = new features, **patch** = fixes and small tweaks.
 The version is shown in the app's sidebar and in Settings.
 
+## 2.2.7 (5 Dec 2026)
+- GRL/KOB attendance counts every meeting from their first meeting in that role. Before, a meeting where the minutes listed them under another role (e.g. in the apologies list) was left out, giving totals like "7 of 9" instead of "7 of 10".
+- The Attendance table says when a GRL/KOB's count starts later than the term ("as GRL since 5 Jun 2026"), so "3 of 6" is clear.
+- Phones: date boxes in Settings no longer spill out of the card on iPhone, and the Attendance tabs fit on small screens.
+
 ## 2.2.6 (5 Dec 2026)
 - Event names: longer labels before the name are removed too ("Past Event Report: Lim Kopi" → "Lim Kopi").
 
