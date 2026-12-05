@@ -3,6 +3,9 @@
 Versions follow MAJOR.MINOR.PATCH: **major** = how the app works changes, **minor** = new features, **patch** = fixes and small tweaks.
 The version is shown in the app's sidebar and in Settings.
 
+## 2.2.4 (5 Dec 2026)
+- Events: slides are compared by the people named, not the exact text ("ICs: Alex & Sam" = "Sam, Alex"). A slide with no date and exactly the same people in charge as another event (e.g. "Fly" in a later deck) is combined into that event.
+
 ## 2.2.3 (5 Dec 2026)
 - Events: when a project has no title slide, the next slide with the same names box (e.g. "Fly" after "Drone Workshop") counts toward the same project instead of showing as its own event.
 

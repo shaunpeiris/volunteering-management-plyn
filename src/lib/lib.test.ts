@@ -300,6 +300,15 @@ describe('event participation', () => {
       { blocks: [b(['Games Day'], 6000), b(['Teo Yixin'])] },
     ] }
     expect(projectsFrom([d], people).map(p => p.name)).toEqual(['Drone Workshop', 'Games Day'])
+    // Same people written differently, and the detail slide in another deck without a date.
+    const oct: Deck = { name: 'Oct', slides: [
+      { blocks: [b(['CHAPTER 05: OUR PROJECTS'], 4000)] },
+      { blocks: [b(['Drone Workshop'], 6000), b(['ICs: Priscilla, Kai Wen & Marcus']), b(['Date: 31 October 2026'])] },
+      { blocks: [b(['Build'], 6000), b(['Marcus, Priscilla and Kai Wen'])] },
+    ] }
+    const nov: Deck = { name: 'Nov', slides: [{ blocks: [b(['CHAPTER 05: OUR PROJECTS']), b(['Fly'], 6000), b(['Priscilla, Kai Wen & Marcus'])] }] }
+    const ps = projectsFrom([nov, oct], people)
+    expect(ps.map(p => [p.name, p.date, p.aka])).toEqual([['Drone Workshop', '2026-10-31', ['Fly']]])
   })
   it('matches committee members first, sign-ups only as a fallback', () => {
     const d: Deck = { name: 'Feb', slides: [{ blocks: [b(['CHAPTER 05: OUR PROJECTS']), b(['Games Day'], 6000), b(['Kai Wen, Wei Jie'])] }] }

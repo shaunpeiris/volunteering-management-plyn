@@ -117,7 +117,8 @@ export function projectsFrom(decks: Deck[], people: Person[], fallback: Person[]
         continue
       }
       // Names slide: belongs to the project its title slide started, else it's a project of its own.
-      const namesKey = names.map(n => normalise(n.line)).sort().join('|')
+      // Compare the people named, not the exact text ("ICs: Alex, Sam" = "Sam & Alex").
+      const namesKey = [...new Set(names.flatMap(n => n.parts!.map(r => r.id && r.id !== 'ambiguous' ? r.id : normalise(r.part))))].sort().join('|')
       const p: Project | null = current ?? (prev?.names === namesKey ? prev.p : title ? project(title, deck.name) : null)
       if (!p) continue
       prev = { p, names: namesKey }
@@ -151,7 +152,8 @@ function mergeRenamed(list: Project[]): Project[] {
   for (const p of list) {
     const twin = p.people.size ? out.find(o => {
       if (!o.people.size) return false
-      const sameEvent = p.date && o.date ? o.date === p.date : wordsWithin(o.name, p.name)
+      const samePeople = p.people.size >= 2 && p.people.size === o.people.size && [...p.people.keys()].every(id => o.people.has(id))
+      const sameEvent = p.date && o.date ? o.date === p.date : wordsWithin(o.name, p.name) || samePeople
       if (!sameEvent) return false
       const shared = [...p.people.keys()].filter(id => o.people.has(id)).length
       return shared / Math.min(o.people.size, p.people.size) >= 0.5
