@@ -18,6 +18,7 @@ export type Settings = {
   intakeFlagsFrom: string           // follow-up flags only for sign-ups on/after this date
   nextMeeting: string
   nextBrief: string
+  volunteerBrief: string            // free text, e.g. "10 April (Friday), 7.30pm-8pm" (online briefing for ad-hoc volunteers)
   links: { telegram_channel: string; telegram_group: string; pa_form_link: string; faq_link: string }
   templates: Record<string, string> // your edits to the default template text
   google: { clientId: string; sheetUrl: string; folderUrl: string; eventsUrl: string }
@@ -41,6 +42,7 @@ export const DEFAULT_SETTINGS: Settings = {
   intakeFlagsFrom: '2025-09-30',
   nextMeeting: '',
   nextBrief: '',
+  volunteerBrief: '',
   links: {
     telegram_channel: 't.me/payalebaryn',
     telegram_group: 'tinyurl.com/PLYN-AV',

@@ -25,6 +25,7 @@ export default function Composer({ target, onClose }: { target: MessageTarget; o
       meetings_held: g?.H, misses_left: g ? Math.max(0, g.missesLeft) : null,
       next_meeting_date: s.nextMeeting >= ctx.today ? fmt(s.nextMeeting, true) : null,
       next_brief_date: s.nextBrief >= ctx.today ? fmt(s.nextBrief, true) : null,
+      volunteer_brief: s.volunteerBrief.trim() || null,
       observer_meetings_left: o?.needed, window_end_date: o?.end ? fmt(o.end) : null,
       ...s.links,
     }

@@ -3,6 +3,10 @@
 Versions follow MAJOR.MINOR.PATCH: **major** = how the app works changes, **minor** = new features, **patch** = fixes and small tweaks.
 The version is shown in the app's sidebar and in Settings.
 
+## 2.2.0 (5 Dec 2026)
+- New first-message templates from the VM team: **Welcome: Ad-hoc volunteer** (group chat + online volunteer briefing) and **Welcome: Observer** (Observers Brief + monthly meeting). Emojis left out so they show on every phone.
+- Settings → You: new "Next online volunteer briefing" field (e.g. "10 April (Friday), 7.30pm-8pm") used by the ad-hoc welcome message.
+
 ## 2.1.4 (5 Dec 2026)
 - Meetings by month: future months say "Meeting not held yet"; changes are real buttons ("Mark as no meeting", "Mark as meeting held", "Undo") so they don't read like a status.
 - Removed the PA contact setting; the GRL welcome message no longer includes PA staff details.

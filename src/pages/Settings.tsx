@@ -7,7 +7,7 @@ import { clearCache } from '../lib/sync'
 import { Field } from '../ui'
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const SAMPLE = { first_name: 'Alex', meetings_attended: 1, meetings_held: 4, misses_left: 2, next_meeting_date: 'Thu, 7 Jan 2027', next_brief_date: 'Thu, 7 Jan 2027', observer_meetings_left: 2, window_end_date: '12 Mar 2027' }
+const SAMPLE = { first_name: 'Alex', meetings_attended: 1, meetings_held: 4, misses_left: 2, next_meeting_date: 'Thu, 7 Jan 2027', next_brief_date: 'Thu, 7 Jan 2027', volunteer_brief: '10 April (Friday), 7.30pm-8pm', observer_meetings_left: 2, window_end_date: '12 Mar 2027' }
 
 export default function SettingsPage() {
   const { s: saved, setS: persist, toast } = useApp()
@@ -36,6 +36,7 @@ export default function SettingsPage() {
         <div className="grid2">
           <Field label="Next monthly meeting (8pm)"><input type="date" value={s.nextMeeting} onChange={e => set('nextMeeting', e.target.value)} /></Field>
           <Field label="Next Observers Brief (7.30pm)"><input type="date" value={s.nextBrief} onChange={e => set('nextBrief', e.target.value)} /></Field>
+          <Field label="Next online volunteer briefing (for ad-hoc volunteers)"><input value={s.volunteerBrief} placeholder='e.g. 10 April (Friday), 7.30pm-8pm' onChange={e => set('volunteerBrief', e.target.value)} /></Field>
         </div>
         <button className="btn primary" disabled={!s.name.trim()} onClick={save}>Save</button>
       </section>

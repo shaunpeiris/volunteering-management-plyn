@@ -111,7 +111,7 @@ function SignupList({ codes }: { codes: string[] | null }) {
       </div>
       <div className="list">
         {!list.length && <div className="item muted small">{cache.sheet ? 'No sign-ups match these filters.' : 'Sync to load the volunteer responses.'}</div>}
-        {list.map(x => <SignupRow key={x.key} x={x} onOpen={() => openPerson({ signupKey: x.key })} onMessage={() => message({ name: x.name, phone: x.phone, phoneFrom: x.name, template: x.flag?.template ?? (wantsGrl(x.interest) ? 'welcome_grl' : 'welcome_adhoc'), memberId: x.memberId })} />)}
+        {list.map(x => <SignupRow key={x.key} x={x} onOpen={() => openPerson({ signupKey: x.key })} onMessage={() => message({ name: x.name, phone: x.phone, phoneFrom: x.name, template: x.flag?.template ?? (x.paApproved ? 'observer_invite' : wantsGrl(x.interest) ? 'welcome_grl' : 'welcome_adhoc'), memberId: x.memberId })} />)}
       </div>
     </section>
   )

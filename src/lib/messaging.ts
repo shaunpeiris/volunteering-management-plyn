@@ -3,8 +3,8 @@ import type { Settings } from './settings'
 // Plain text only: emojis don't show on every phone or WhatsApp version.
 export const TEMPLATES: Record<string, { name: string; text: string }> = {
   welcome_adhoc: {
-    name: 'Welcome: Ad-hoc',
-    text: "Hello {first_name}! I'm {sender_name} from the Volunteer Management Team at Paya Lebar Youth Network (PLYN). Thank you for signing up to volunteer with us! We share upcoming events in our Telegram channel, and you can sign up whenever you're free, with no fixed commitment: {telegram_channel}. If you'd like to help plan events too, join here: {telegram_group}. Feel free to ask me anything!",
+    name: 'Welcome: Ad-hoc volunteer (first message)',
+    text: "Hi {first_name}! Thank you for your interest in being part of Paya Lebar Youth Network's (PLYN) volunteer team. We're glad to have you with us! We greatly appreciate your willingness to step in and support whenever you can.\n\nTo stay connected and receive updates on upcoming events and initiatives you can be a part of, do join our group chat here: {telegram_group}\n\nWe'd also like to invite you to an online volunteer briefing on {volunteer_brief} where we'll share more about Paya Lebar Youth Network and how you can get involved. Please let me know if you are able to make it!\n\nLooking forward to journeying together and making a difference!",
   },
   welcome_grl: {
     name: 'Welcome: GRL-interested',
@@ -15,8 +15,8 @@ export const TEMPLATES: Record<string, { name: string; text: string }> = {
     text: "Hi {first_name}! Just checking in from PLYN. Were you able to submit the PA Volunteer Registration form ({pa_form_link})? No rush. Let me know if anything's unclear, or if you'd prefer to keep volunteering ad-hoc for now!",
   },
   observer_invite: {
-    name: 'Observer brief invite',
-    text: "Hello {first_name}! I'm {sender_name} from the Volunteer Management Team in the Paya Lebar Youth Network (PLYN)! Hope you're well.\n\nThank you for indicating your interest to volunteer with us and submitting your registration form to the People's Association (PA) for approval!\n\nGood news! Your registration has been processed by PA, and we are very glad for you to join us in-person for our Observers Brief for new volunteers, where we will share more details about PLYN, what you can expect, and address any questions you might have!\n\nThe Brief will be held at the Conference Room at Paya Lebar Kovan CC on {next_brief_date} at 7.30pm, before our monthly Youth Network committee meeting from 8pm to 9pm. Would you be available to join us from 7.30pm to 9pm?\n\nAlso a gentle reminder to join our Telegram links to stay updated with our PLYN events if you have not yet done so! These events will also be avenues for you to gain exposure in organising and planning events with us (no obligations!)\na) Event participation (Telegram Channel): Sign up to participate in our events, sign-up forms will be shared at {telegram_channel}\nb) Event planning (Telegram Group): Indicate your interest to support the planning of specific events, sign-ups will be shared at {telegram_group}\n\nFeel free to let me know if you have any questions, and looking forward to your response!",
+    name: 'Welcome: Observer (first message)',
+    text: "Hello {first_name}! I'm {sender_name} from the Volunteer Management Team in the Paya Lebar Youth Network (PLYN)! Hope you're well.\n\nThank you for indicating your interest to volunteer with us and submitting your registration form to the People's Association (PA) for approval!\nGood news! Your registration has been processed by PA, and we are very glad for you to join us in-person for our Observers Brief for new volunteers, where we will share more details about PLYN, what you can expect, and address any questions you might have!\n\nWould you be available to join us from 8 to 9pm on {next_meeting_date} for our monthly meeting at Paya Lebar Kovan CC?\n\nDo also join our Telegram channel to stay updated with our Paya Lebar events if you have not yet done so! These events will also be avenues for you to gain exposure in organising and planning events with us (no obligations!)\n\nEvent participation (Telegram Channel): Sign up to participate in our events, sign-up forms will be shared at {telegram_channel}!",
   },
   observer_nudge: {
     name: 'Observer progress nudge',
@@ -71,6 +71,7 @@ export const telegramLink = (phone: string | null) => {
 export const MISSING_HINT: Record<string, string> = {
   next_meeting_date: 'Set the next meeting date in Settings first.',
   next_brief_date: 'Set the next Observers Brief date in Settings first.',
+  volunteer_brief: 'Set the next online volunteer briefing (e.g. "10 April (Friday), 7.30pm-8pm") in Settings first.',
   window_end_date: 'They haven\'t been listed as an Observer in any minutes yet.',
   meetings_attended: 'They haven\'t appeared in any minutes yet.',
   first_name: 'Enter a first name.',
