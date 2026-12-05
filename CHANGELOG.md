@@ -3,6 +3,9 @@
 Versions follow MAJOR.MINOR.PATCH: **major** = how the app works changes, **minor** = new features, **patch** = fixes and small tweaks.
 The version is shown in the app's sidebar and in Settings.
 
+## 2.1.1 (5 Dec 2026)
+- "No phone number in the response sheet" now sits under the person's details instead of next to the buttons.
+
 ## 2.1.0 (5 Dec 2026)
 - **Attendance counts the whole term** (Year 1 and Year 2 together) against the meetings held from the term start until today, with no-meeting months left out. The year switch is gone.
 - **Events are the project slides** in the monthly meeting decks ("Our Projects" chapter): the slide title is the event (e.g. "Drone Discovery Workshop") and the names box lists the people in charge. Names that fit more than one person (e.g. two people called "Jia En") are listed instead of guessed.

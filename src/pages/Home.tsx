@@ -136,9 +136,10 @@ function SignupRow({ x, onOpen, onMessage }: { x: Signup; onOpen: () => void; on
               : <b style={{ color: 'var(--red)' }}>Not contacted</b>}
           </div>
           {x.flag && <div className="small">{x.flag.reason}</div>}
+          {!x.phone && <div className="small muted">No phone number in the response sheet</div>}
         </div>
         <div className="actions">
-          {x.phone ? <button className="btn sm primary" onClick={onMessage}>Message</button> : <span className="small muted">No phone in sheet</span>}
+          {x.phone && <button className="btn sm primary" onClick={onMessage}>Message</button>}
           {link && <a className="btn sm" href={link} target="_blank" rel="noreferrer">Update in sheet</a>}
         </div>
       </div>
@@ -166,11 +167,10 @@ function Followups({ codes }: { codes: string[] | null }) {
                 <div className="grow">
                   <div className="row"><button className="linkbtn" onClick={() => openPerson({ memberId: p.id })}>{p.full_name}</button><RoleBadge title={p.role_title} /></div>
                   <div className="small">{f.reason}</div>
+                  {!phone && f.template && <div className="small muted" title="Phone numbers come from the volunteer response sheet; this person isn't in it (or their name there is spelled very differently).">No phone number in the response sheet</div>}
                 </div>
                 <div className="actions">
-                  {phone && f.template
-                    ? <button className="btn sm primary" onClick={() => message({ name: p.nick ?? p.full_name, phone, phoneFrom: signup!.name, template: f.template, memberId: p.id })}>Message</button>
-                    : f.template && <span className="small muted" title="Phone numbers come from the volunteer response sheet; this person isn't in it (or their name there is spelled very differently).">No phone in sheet</span>}
+                  {phone && f.template && <button className="btn sm primary" onClick={() => message({ name: p.nick ?? p.full_name, phone, phoneFrom: signup!.name, template: f.template, memberId: p.id })}>Message</button>}
                   <button className="btn sm" onClick={() => openPerson({ memberId: p.id })}>Attendance</button>
                 </div>
               </div>
