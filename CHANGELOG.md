@@ -3,6 +3,11 @@
 Versions follow MAJOR.MINOR.PATCH: **major** = how the app works changes, **minor** = new features, **patch** = fixes and small tweaks.
 The version is shown in the app's sidebar and in Settings.
 
+## 2.1.4 (5 Dec 2026)
+- Meetings by month: future months say "Meeting not held yet"; changes are real buttons ("Mark as no meeting", "Mark as meeting held", "Undo") so they don't read like a status.
+- Removed the PA contact setting; the GRL welcome message no longer includes PA staff details.
+- A name spelled slightly differently between minutes (one word, e.g. "Fernandes" / "Fernandez") counts as one person; the app notes the merge and shows the other spelling on their details.
+
 ## 2.1.3 (5 Dec 2026)
 - Event names are cleaned before combining: agenda numbers ("3. Hay Dairies"), labels ("Post event: …") and ALL CAPS are removed, so the same event from different monthly decks shows once.
 - Events with the same date and mostly the same people are combined (an event renamed between decks), with the other name shown as "also called".

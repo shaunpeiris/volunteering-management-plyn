@@ -18,8 +18,6 @@ The app never changes anything in Drive and stores nothing on a server. Update d
 3. **Home:** sign-ups (newest first) with filters, the follow-up cards, and attendance follow-ups. Use **Update in sheet** to record contact in the sheet.
 4. **Attendance:** meeting attendance for the whole term, "Meetings by month" (buttons to mark a month as no meeting / meeting held) and event participation. Tap any name for details.
 5. **Download report (.xlsx)** on Home or Attendance.
-6. **Settings → Message templates → Links:** fill in "pa contact" (the PA staff's name and email) once; the GRL welcome message uses it.
-
 ### How attendance is counted
 - Names come straight from the PRESENT / ABSENT WITH APOLOGIES lists. The same words in any order count as the same person ("Goh Kai Wen" = "Kai Wen Goh"). Different spellings count as different people.
 - Someone counts from the first to the last meeting they're listed in. Not listed in between = absent. Absent with apologies = absent.

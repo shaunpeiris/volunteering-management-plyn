@@ -129,13 +129,15 @@ function MonthList() {
           const label = new Date(m + 'T00:00:00').toLocaleDateString('en-SG', { month: 'short', year: 'numeric' })
           const held = ctx.meetings.find(x => x.date.startsWith(key))
           const markedNone = s.noMeetingSpecific.includes(key), markedHeld = s.meetingExpected.includes(key)
+          // Status text first; the button below it is clearly an action.
+          const btn = (label: string, fn: () => void) => <button className="btn sm" style={{ marginTop: 4 }} onClick={fn}>{label}</button>
           const [cls, text, action] = state === 'held' ? ['held', `Meeting held ${fmt(held!.date, true).replace(/ \d{4}$/, '')}`, null]
-            : markedNone ? ['none', 'No meeting (you marked this)', <button key="u" className="linkbtn small" onClick={() => undo(key)}>Undo</button>]
-              : markedHeld ? ['pending', 'Meeting happened, minutes not in Drive yet (you marked this)', <button key="u" className="linkbtn small" onClick={() => undo(key)}>Undo</button>]
-                : state === 'none' ? ['none', 'No meeting (every year)', <button key="h" className="linkbtn small" onClick={() => hadMeeting(key)}>There was a meeting</button>]
-                  : state === 'none_auto' ? ['none', 'No meeting (no minutes found)', <button key="h" className="linkbtn small" onClick={() => hadMeeting(key)}>There was a meeting</button>]
-                    : state === 'pending' ? ['pending', `Waiting for minutes (until ${nextMonth7(m)})`, <button key="n" className="linkbtn small" onClick={() => noMeeting(key)}>No meeting</button>]
-                      : ['planned', 'Upcoming', <button key="n" className="linkbtn small" onClick={() => noMeeting(key)}>No meeting planned</button>]
+            : markedNone ? ['none', 'No meeting (marked by you)', btn('Undo', () => undo(key))]
+              : markedHeld ? ['pending', 'Meeting held, minutes not in Drive yet (marked by you)', btn('Undo', () => undo(key))]
+                : state === 'none' ? ['none', 'No meeting (none every year)', btn('Mark as meeting held', () => hadMeeting(key))]
+                  : state === 'none_auto' ? ['none', 'No meeting (no minutes found)', btn('Mark as meeting held', () => hadMeeting(key))]
+                    : state === 'pending' ? ['pending', `Waiting for minutes (until ${nextMonth7(m)})`, btn('Mark as no meeting', () => noMeeting(key))]
+                      : ['planned', 'Meeting not held yet', btn('Mark as no meeting', () => noMeeting(key))]
           return (
             <div key={key} className={`month month-${cls}`}>
               <b>{label}</b>

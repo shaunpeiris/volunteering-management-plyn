@@ -176,6 +176,12 @@ describe('roster from minutes', () => {
     const ctx = buildCtx({ settings: S, people: gone.people, meetings: gone.meetings, attendance: gone.attendance }, '2027-01-10')
     expect(computeFlags(ctx).find(f => f.personId === p.id)?.code).toBe('NOT_LISTED')
   })
+  it('treats one slightly different spelling between minutes as the same person, and says so', () => {
+    const v = buildRoster([meeting('2026-10-01', [line('Adam Fernandes', 'Member', 'apologies')]), meeting('2026-11-05', [line('Adam Fernandez', 'Member')])])
+    expect(v.people).toHaveLength(1)
+    expect(v.people[0].spellings).toEqual(['Adam Fernandes', 'Adam Fernandez'])
+    expect(v.warnings).toHaveLength(1)
+  })
   it('warns when the exact same name is listed twice in one meeting, counts Present', () => {
     expect(r.warnings).toHaveLength(1)
     const dec = r.attendance.find(a => a.person_id === byName('Teo Yixin').id && a.meeting_id === '2026-12-03')!

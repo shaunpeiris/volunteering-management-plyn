@@ -24,6 +24,7 @@ export default function PersonModal({ ref_, onClose }: { ref_: PersonRef; onClos
       <div className="row" style={{ marginBottom: 12 }}>
         {p && <RoleBadge title={p.role_title} />}
         {p?.roster_left_on && <span className="badge">Not listed since {fmt(p.roster_left_on)}</span>}
+        {p && p.spellings.length > 1 && <span className="badge" title="Spelled differently in different minutes">Also written: {p.spellings.filter(x => x !== p.full_name).join(', ')}</span>}
         {signup && <span className={`badge ${wantsGrl(signup.interest) ? 'blue' : ''}`}>{INTEREST_LABEL[signup.interest]}</span>}
         {signup && <span className="badge">{STATUS_LABEL[signup.offRamp ?? signup.stage]}</span>}
       </div>

@@ -18,7 +18,7 @@ export type Settings = {
   intakeFlagsFrom: string           // follow-up flags only for sign-ups on/after this date
   nextMeeting: string
   nextBrief: string
-  links: { telegram_channel: string; telegram_group: string; pa_form_link: string; faq_link: string; pa_contact: string }
+  links: { telegram_channel: string; telegram_group: string; pa_form_link: string; faq_link: string }
   templates: Record<string, string> // your edits to the default template text
   google: { clientId: string; sheetUrl: string; folderUrl: string; eventsUrl: string }
 }
@@ -46,7 +46,6 @@ export const DEFAULT_SETTINGS: Settings = {
     telegram_group: 'tinyurl.com/PLYN-AV',
     pa_form_link: 'tinyurl.com/PAVolunteerRegistrationForm',
     faq_link: 'tinyurl.com/PLYN-AV',
-    pa_contact: '', // e.g. "Name (name@pa.gov.sg)": set in Settings, kept out of the public code
   },
   templates: {},
   // PLYN's own Google project and Drive files. Safe to publish: the Client ID is public by design,
@@ -64,7 +63,8 @@ export function withDefaults(data: Partial<Settings> | null | undefined): Settin
   return {
     ...DEFAULT_SETTINGS,
     ...(data ?? {}),
-    links: { ...DEFAULT_SETTINGS.links, ...(data?.links ?? {}) },
+    // Only known links (drops fields from older versions, e.g. a PA contact).
+    links: Object.fromEntries(Object.entries(DEFAULT_SETTINGS.links).map(([k, v]) => [k, (data?.links as Record<string, string> | undefined)?.[k] || v])) as Settings['links'],
     templates: { ...(data?.templates ?? {}) },
     // A blank field falls back to the default.
     google: {

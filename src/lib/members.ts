@@ -1,7 +1,7 @@
 // People and attendance come straight from the names in the minutes. No manual matching.
 import { fmt } from './dates'
 import { canonicalTitle, type ParsedLine } from './minutes'
-import { candidateNames, matchName, tokens } from './names'
+import { candidateNames, fuzzyTokens, matchName, tokens } from './names'
 import type { Attendance, AttStatus, Meeting, PersonLite } from './types'
 
 export type ParsedMeeting = {
@@ -36,6 +36,11 @@ export function buildRoster(input: ParsedMeeting[], leaveAfter = 3) {
       if (!t.length) continue
       const sorted = [...t].sort().join(' '), squash = t.join('')
       let p = bySorted.get(sorted) ?? bySquash.get(squash)
+      // One word spelled slightly differently between minutes ("Fernandes" / "Fernandez") = same person.
+      if (!p) {
+        p = [...new Set(bySorted.values())].find(x => fuzzyTokens(t, tokens(x.full_name)))
+        if (p) warnings.push(`"${l.name}" and "${p.full_name}" are counted as the same person (the spelling differs between minutes).`)
+      }
       if (!p) {
         p = { id: sorted, full_name: l.name, nick: l.nick, spellings: [], role_title: null, roster_joined_on: null, roster_left_on: null }
         listings.set(p.id, new Map())

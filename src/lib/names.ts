@@ -47,7 +47,7 @@ export function jaroWinkler(a: string, b: string): number {
 }
 
 /** Same words except at most one near-identical long word ("Fernandes"/"Fernandez"). Never "Min"/"Lin". */
-function fuzzyTokens(a: string[], b: string[]): boolean {
+export function fuzzyTokens(a: string[], b: string[]): boolean {
   if (a.length !== b.length || a.length < 2) return false
   const rest = [...b]
   const odd: string[] = []
