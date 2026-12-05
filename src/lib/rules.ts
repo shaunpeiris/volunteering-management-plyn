@@ -203,6 +203,9 @@ export function computeFlags(ctx: Ctx): Flag[] {
 export const GRL_LABEL: Record<GrlStatus, string> = {
   on_track: 'On track', watch: 'Needs a nudge', at_limit: 'At the limit', not_met: 'Below the minimum', met: 'Met', 'n/a': 'No meetings yet',
 }
+/** "2 of 3 Observer meetings", or "3 of 3 Observer meetings (attended 4)" — never "4 of 3". */
+export const observerProgress = (attended: number, required: number) =>
+  `${Math.min(attended, required)} of ${required} Observer meetings${attended > required ? ` (attended ${attended})` : ''}`
 export const OBS_LABEL: Record<ObsStatus, string> = {
   on_track: 'On track', behind: 'Behind', cant_finish: "Can't finish", expired: 'Window ended', complete: 'Complete', no_start: 'Not started',
 }

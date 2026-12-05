@@ -81,27 +81,41 @@ function namesLine(raw: string, resolve: Resolve) {
 export function projectsFrom(decks: Deck[], people: Person[], fallback: Person[] = []): Project[] {
   const resolve = resolver(people, fallback)
   const projects = new Map<string, Project>()
+  const project = (title: string, deck: string) => {
+    const key = normalise(title)
+    const p: Project = projects.get(key) ?? { key, name: title, aka: [], date: null, decks: [], people: new Map(), unmatched: [] }
+    if (!p.decks.includes(deck)) p.decks.push(deck)
+    projects.set(key, p)
+    return p
+  }
   for (const deck of decks) {
     let chapter = ''
+    // The project a title slide ("2. Drone Workshop x CAAS") started; its detail slides ("Build", "Fly") count toward it.
+    let current: Project | null = null
     for (const slide of deck.slides) {
       const lines = slide.blocks.flatMap(b => b.lines)
       // The heading may be split over two lines in one box ("CHAPTER 05" / "OUR PROJECTS").
       const heads = [...lines, ...slide.blocks.map(b => b.lines.join(' '))].map(l => l.match(CHAPTER_RE)).filter(Boolean) as RegExpMatchArray[]
       const ch = heads.find(m => m[1].trim()) ?? heads[0]
-      if (ch) chapter = ch[1]
+      if (ch && ch[1] !== chapter) { chapter = ch[1]; current = null }
       if (!/project/i.test(chapter)) continue
       const names = lines.map(l => ({ line: l, parts: namesLine(l, resolve) })).filter(x => x.parts)
-      if (!names.length) continue // project slides have a names box; budget/flow slides usually don't
       const nameText = new Set(names.map(n => n.line))
       // Title: the slide's title box, else its biggest text, skipping the chapter header and names lines.
       const title = [...slide.blocks].sort((a, b) => Number(b.title) - Number(a.title) || b.size - a.size)
         .map(b => cleanTitle(b.lines.filter(l => !nameText.has(l) && !CHAPTER_RE.test(l)).join(' ')))
         .find(t => t.length >= 3 && t.length <= 80 && !CHAPTER_RE.test(t) && !DIVIDER_RE.test(t) && !GENERIC_TITLE.test(t))
-      if (!title) continue
-      const key = normalise(title)
-      const p: Project = projects.get(key) ?? { key, name: title, aka: [], date: null, decks: [], people: new Map(), unmatched: [] }
-      p.date ??= eventDate(title, lines)
-      if (!p.decks.includes(deck.name)) p.decks.push(deck.name)
+      if (!names.length) {
+        // A slide with just a big title (and maybe a page number) introduces a new project.
+        const text = lines.filter(l => !/^\d+$/.test(l.trim()) && !CHAPTER_RE.test(l) && !DIVIDER_RE.test(l))
+        if (title && text.length <= 3) current = project(title, deck.name)
+        if (current) current.date ??= eventDate(current.name, lines)
+        continue
+      }
+      // Names slide: belongs to the project its title slide started, else it's a project of its own.
+      const p = current ?? (title ? project(title, deck.name) : null)
+      if (!p) continue
+      p.date ??= eventDate(p.name, lines)
       for (const n of names) for (const r of n.parts!) {
         if (r.id && r.id !== 'ambiguous') { if (!p.people.has(r.id)) p.people.set(r.id, n.line) }
         else {
@@ -109,10 +123,10 @@ export function projectsFrom(decks: Deck[], people: Person[], fallback: Person[]
           if (!p.unmatched.includes(label)) p.unmatched.push(label)
         }
       }
-      projects.set(key, p)
     }
   }
-  return mergeRenamed([...projects.values()])
+  // A title slide with no names anywhere after it isn't a project anyone was in charge of.
+  return mergeRenamed([...projects.values()].filter(p => p.people.size || p.unmatched.length))
     .sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.name.localeCompare(b.name))
 }
 

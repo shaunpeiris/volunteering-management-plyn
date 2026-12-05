@@ -262,6 +262,21 @@ describe('event participation', () => {
     expect(ps.map(p => [p.name, p.aka])).toEqual([['Bouquet Making Workshop', ['Flower Arrangement Workshop']], ['Hay Dairies', []]])
     expect([...ps[1].people.keys()].sort()).toEqual(['p', 's'])
   })
+  it('a title slide starts a project; its detail slides ("Build", "Fly") count toward it', () => {
+    const d: Deck = { name: 'Oct', slides: [
+      { blocks: [b(['CHAPTER 05: OUR PROJECTS'], 4000)] },
+      { blocks: [b(['2. Drone Workshop x CAAS'], 6000), b(['39'])] },                                          // title slide
+      { blocks: [b(['Build'], 5000), b(['Priscilla, Kai Wen & Marcus']), b(['Assembly of drones', 'Date: 31 October 2026'])] },
+      { blocks: [b(['Fly'], 5000), b(['Priscilla, Kai Wen & Marcus']), b(['Flight test', 'Competition'])] },
+      { blocks: [b(['3. Games Day'], 6000)] },                                                                  // next title slide
+      { blocks: [b(['Details'], 5000), b(['Teo Yixin'])] },
+    ] }
+    const ps = projectsFrom([d], people)
+    expect(ps.map(p => p.name)).toEqual(['Drone Workshop x CAAS', 'Games Day'])
+    expect(ps[0].date).toBe('2026-10-31')
+    expect([...ps[0].people.keys()].sort()).toEqual(['j', 'p', 's'])
+    expect([...ps[1].people.keys()]).toEqual(['t'])
+  })
   it('matches committee members first, sign-ups only as a fallback', () => {
     const d: Deck = { name: 'Feb', slides: [{ blocks: [b(['CHAPTER 05: OUR PROJECTS']), b(['Games Day'], 6000), b(['Kai Wen, Wei Jie'])] }] }
     const [p] = projectsFrom([d], people, [{ id: 'x', name: 'Ang Kai Wen' }, { id: 'y', name: 'Tan Wei Jie' }])

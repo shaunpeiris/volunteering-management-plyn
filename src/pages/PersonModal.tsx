@@ -1,7 +1,7 @@
 import { useApp } from '../App'
 import { fmt } from '../lib/dates'
 import { roleCat } from '../lib/minutes'
-import { GRL_LABEL, grlStats, OBS_LABEL, observerStats, termRange } from '../lib/rules'
+import { GRL_LABEL, grlStats, OBS_LABEL, observerProgress, observerStats, termRange } from '../lib/rules'
 import { INTEREST_LABEL, sheetCellLink, STATUS_LABEL, wantsGrl } from '../lib/signups'
 import { Modal, RoleBadge } from '../ui'
 
@@ -26,7 +26,7 @@ export default function PersonModal({ ref_, onClose }: { ref_: PersonRef; onClos
         {p?.roster_left_on && <span className="badge">Not listed since {fmt(p.roster_left_on)}</span>}
         {p && p.spellings.length > 1 && <span className="badge" title="Spelled differently in different minutes">Also written: {p.spellings.filter(x => x !== p.full_name).join(', ')}</span>}
         {signup && <span className={`badge ${wantsGrl(signup.interest) ? 'blue' : ''}`}>{INTEREST_LABEL[signup.interest]}</span>}
-        {signup && <span className="badge">{STATUS_LABEL[signup.offRamp ?? signup.stage]}</span>}
+        {signup && !(p && ['observer', 'grl'].includes(signup.stage) && !signup.offRamp) && <span className="badge">{STATUS_LABEL[signup.offRamp ?? signup.stage]}</span>}
       </div>
       {p && signup && signup.similarLink && (
         <div className="banner small">The sign-up "{signup.name}" was matched to "{p.full_name}" in the minutes by a similar name. If that's not the same person, ignore the sign-up details below.</div>
@@ -49,7 +49,7 @@ export default function PersonModal({ ref_, onClose }: { ref_: PersonRef; onClos
             })()}
             {cat === 'observer' && (() => {
               const o = observerStats(p, ctx)
-              return <div className="small">Observer: <b>{OBS_LABEL[o.status]}</b> · {o.attended} of {s.observerRequired} meetings{o.start ? ` · ${s.observerWindowMonths}-month window ${fmt(o.start)} to ${fmt(o.end)} (from their first meeting as Observer)` : ''}</div>
+              return <div className="small">Observer: <b>{OBS_LABEL[o.status]}</b> · {observerProgress(o.attended, s.observerRequired)}{o.start ? ` · ${s.observerWindowMonths}-month window ${fmt(o.start)} to ${fmt(o.end)} (from their first meeting as Observer)` : ''}</div>
             })()}
             <div className="scroll"><table style={{ marginTop: 10 }}>
               <thead><tr><th>Meeting</th><th>Attendance</th><th>Role</th></tr></thead>

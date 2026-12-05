@@ -49,7 +49,8 @@ textarea { min-height: 120px; resize: vertical; }
 .bottomnav a.on { color: var(--blue); font-weight: 600; }
 .bottomnav svg, .sidebar svg { width: 22px; height: 22px; }
 @media (min-width: 900px) {
-  .app { display: grid; grid-template-columns: 228px 1fr; }
+  /* minmax(0, 1fr): a wide table scrolls inside its card instead of stretching the page */
+  .app { display: grid; grid-template-columns: 228px minmax(0, 1fr); }
   .bottomnav { display: none; }
   .sidebar { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; height: 100vh; padding: 20px 12px; background: var(--blue); color: #fff; }
   .sidebar .brand { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; font-size: 17px; padding: 4px 10px 18px; }

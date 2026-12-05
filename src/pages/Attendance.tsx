@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useApp } from '../App'
 import { addDays, addMonths, fmt, monthsBetween } from '../lib/dates'
 import { roleCat } from '../lib/minutes'
-import { GRL_LABEL, grlStats, isActive, monthState, OBS_LABEL, observerStats, termRange, type MonthState } from '../lib/rules'
+import { GRL_LABEL, grlStats, isActive, monthState, OBS_LABEL, observerProgress, observerStats, termRange, type MonthState } from '../lib/rules'
 import type { AttStatus, PersonLite } from '../lib/types'
 
 const SYMBOL: Record<AttStatus, [string, string]> = { present: ['●', 'p'], absent_apologies: ['◐', 'awa'], absent: ['○', 'a'], not_expected: ['·', 'ne'] }
@@ -46,7 +46,7 @@ function Meetings() {
       status = GRL_LABEL[g.status]
     } else if (cat === 'observer' && isActive(p, ctx.today)) {
       const o = observerStats(p, ctx)
-      status = `${OBS_LABEL[o.status]} (${o.attended} of ${s.observerRequired} Observer meetings)`
+      status = `${OBS_LABEL[o.status]} (${observerProgress(o.attended, s.observerRequired)})`
     }
     return { A, H, rate: H ? Math.round((A / H) * 100) + '%' : '', left, status }
   }
@@ -166,8 +166,8 @@ function Events() {
   return (
     <>
       <p className="small muted">
-        Events are the project slides in the monthly meeting decks (the "Our Projects" chapter). The slide title is the event; the names box on the slide
-        (e.g. "Priscilla, Kai Wen &amp; Marcus") lists the people in charge. A project shown in several months' decks counts once.
+        Events come from the "Our Projects" chapter of the monthly meeting decks. Each project's title slide (e.g. "2. Drone Workshop x CAAS") is the event;
+        the names box on the slides after it (e.g. "Priscilla, Kai Wen &amp; Marcus") lists the people in charge. A project shown in several months' decks counts once.
       </p>
       {cache.errors.events && <div className="banner red small" role="alert">Couldn't finish reading the slides folder: {cache.errors.events}</div>}
       {notes.map((d, i) => <div key={i} className="banner small">{d.name}: {d.note}</div>)}

@@ -3,6 +3,11 @@
 Versions follow MAJOR.MINOR.PATCH: **major** = how the app works changes, **minor** = new features, **patch** = fixes and small tweaks.
 The version is shown in the app's sidebar and in Settings.
 
+## 2.2.1 (5 Dec 2026)
+- Events: a project's **title slide** (e.g. "2. Drone Workshop x CAAS") starts the event, and the detail slides after it ("Build", "Fly", …) count toward it instead of showing as separate events.
+- Fixed: on a computer, the Attendance page could be wider than the screen (the wide table stretched the page). The table now scrolls inside its box.
+- Shorter filter labels on Home so they're not cut off; Observer progress reads "3 of 3 Observer meetings (attended 4)" instead of "4 of 3"; the person window no longer shows "Observer" twice.
+
 ## 2.2.0 (5 Dec 2026)
 - New first-message templates from the VM team: **Welcome: Ad-hoc volunteer** (group chat + online volunteer briefing) and **Welcome: Observer** (Observers Brief + monthly meeting). Emojis left out so they show on every phone.
 - Settings → You: new "Next online volunteer briefing" field (e.g. "10 April (Friday), 7.30pm-8pm") used by the ad-hoc welcome message.

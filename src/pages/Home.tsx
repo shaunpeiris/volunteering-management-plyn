@@ -100,13 +100,13 @@ function SignupList({ codes }: { codes: string[] | null }) {
           <option value="all">Any interest</option><option value="grl">Wants to be a GRL</option><option value="adhoc">Ad-hoc only</option><option value="unsure">Unsure</option>
         </select>
         <select value={contact} onChange={e => setContact(e.target.value)} aria-label="Contacted">
-          <option value="all">Contacted or not</option><option value="no">Not contacted</option><option value="yes">Contacted</option>
+          <option value="all">Contact: any</option><option value="no">Not contacted</option><option value="yes">Contacted</option>
         </select>
         <select value={status} onChange={e => setStatus(e.target.value)} aria-label="Status">
           <option value="all">Any status</option>{statuses.map(k => <option key={k} value={k}>{STATUS_LABEL[k]}</option>)}
         </select>
         <select value={period} onChange={e => setPeriod(e.target.value as 'term' | 'all')} aria-label="Period">
-          <option value="term">Since {s.termName} started</option><option value="all">All sign-ups</option>
+          <option value="term">This term</option><option value="all">All years</option>
         </select>
       </div>
       <div className="list">
