@@ -4,7 +4,10 @@ import { matchName } from './names'
 import { parseContactedBy, parseFormRows } from './form'
 import { driveFileName, idFromUrl } from './google'
 import { DEFAULT_SETTINGS as S } from './settings'
-import { buildCtx, classifyGrl, computeFlags, grlStats, observerStats, plannedMeetings, termYearOf, termYears } from './rules'
+import { buildCtx, classifyGrl, computeFlags, grlStats, monthState, observerStats, plannedMeetings, termYearOf, termYears } from './rules'
+import { buildRoster, type ParsedMeeting } from './members'
+import { buildSignups, colLetter, sheetCellLink } from './signups'
+import { matchEvent, nameVariants, pptxLines, eventDate } from './events'
 import type { Attendance, Meeting, PersonLite } from './types'
 
 // Synthetic fixture mirroring the real 10th-meeting quirks (no real names: the repo is public).
@@ -135,6 +138,83 @@ describe('google links', () => {
   })
 })
 
+describe('roster from minutes', () => {
+  const line = (name: string, role: string, section: 'present' | 'apologies' = 'present', nick: string | null = null) => ({ section, raw: name, name, nick, role })
+  const meeting = (date: string, lines: ReturnType<typeof line>[]): ParsedMeeting => ({ fileId: date, file: `${date}.docx`, date, ordinal: null, lines, staff: [], warnings: [] })
+  const r = buildRoster([
+    meeting('2026-11-05', [line('Tan Anqi', 'Member'), line('Bing Xuan Ho', 'Assistant Treasurer', 'apologies')]),
+    meeting('2026-10-01', [line('Tan Anqi', 'Member', 'apologies'), line('Ho Bing Xuan', 'Assistant Treasurer'), line('Old Member', 'Member')]),
+    meeting('2026-12-03', [line('Ho Bing Xuan', 'Auditor'), line('Tan Anqi', 'Member'), line('Tan Anqi', 'Member', 'apologies')]),
+  ])
+  const byName = (n: string) => r.people.find(p => p.full_name === n)!
+  it('same words in any order = same person; latest role wins', () => {
+    expect(r.people).toHaveLength(3)
+    expect(byName('Ho Bing Xuan').role_title).toBe('Auditor')
+  })
+  it('expected from first to last listing; later = no longer listed', () => {
+    const old = byName('Old Member')
+    expect(old.roster_left_on).toBe('2026-11-05')
+    expect(r.attendance.filter(a => a.person_id === old.id)).toHaveLength(1)
+  })
+  it('warns when the exact same name is listed twice in one meeting, counts Present', () => {
+    expect(r.warnings).toHaveLength(1)
+    const dec = r.attendance.find(a => a.person_id === byName('Tan Anqi').id && a.meeting_id === '2026-12-03')!
+    expect(dec.status).toBe('present')
+  })
+})
+
+describe('sign-ups', () => {
+  const base = parseFormRows([
+    ['Timestamp', 'Name', 'Contact number', 'Email', 'Commitment level', 'Personal Data Protection', 'PA VR Form Received & Processed?', 'PA VR Form Passed?', 'Contacted?', 'Contacted by? (+last date of contact)', 'Attended volunteer brief?', 'Conversion'],
+    ['11/15/2025', 'Dan', '91110000', 'd@x.com', 'Long-term basis', 'I agree', 'FALSE', 'FALSE', 'Yes', 'Kim (Add to Ad Hoc Tele)', '', ''],
+    ['12/31/2025', 'Res', '92220000', 'r@x.com', 'Ad-hoc basis, Long-term basis', 'I agree', 'TRUE', 'FALSE', 'Yes', 'Jerome', 'Yes (April 2026)', ''],
+    ['1/7/2026', 'Res Again', '92220000', 'r@x.com', 'Ad-hoc basis, Long-term basis', 'I agree', 'TRUE', 'FALSE', 'Yes (same as above)', 'Jerome', 'Yes (April 2026)', ''],
+    ['11/29/2026', 'Nic', '94440000', 'n@x.com', 'Ad-hoc basis only', 'I agree', 'FALSE', 'FALSE', '', '', '', ''],
+  ])
+  const list = buildSignups(base.rows, S, '2026-12-05', [])
+  it('merges repeat sign-ups and sorts newest first', () => {
+    expect(list.map(x => x.name)).toEqual(['Nic', 'Res Again', 'Dan'])
+    expect(list[1].rows).toHaveLength(2)
+  })
+  it('flags follow-ups', () => {
+    expect(list.map(x => x.flag?.code)).toEqual(['NEW_UNCONTACTED', 'BRIEF_NO_PA', 'GRL_INTEREST_UNACTIONED'])
+  })
+  it('links to the right sheet cell', () => {
+    expect(colLetter(0)).toBe('A'); expect(colLetter(26)).toBe('AA'); expect(colLetter(27)).toBe('AB')
+    expect(list[0].latest.rowNumber).toBe(5)
+    expect(sheetCellLink('https://docs.google.com/spreadsheets/d/1zxvr4jHg-yAo3Gy-qXG7t2rdKskXEuET2lPZ9Nm/edit#gid=2087', 5, base.colOf.contacted))
+      .toBe('https://docs.google.com/spreadsheets/d/1zxvr4jHg-yAo3Gy-qXG7t2rdKskXEuET2lPZ9Nm/edit#gid=2087&range=I5')
+  })
+})
+
+describe('event participation', () => {
+  const people = [
+    { id: 'e', name: 'Estelle Ho Jia Hui' }, { id: 's', name: 'Bay Sui Yang' }, { id: 'w', name: 'Wang Jia Xuan' },
+    { id: 'k', name: 'Kong Jia Xuan' }, { id: 'j', name: 'Lim Wei Zhi', nick: 'Jerome' }, { id: 't', name: 'Tan Anqi' },
+  ]
+  const v = nameVariants(people)
+  const hits = matchEvent({ id: 'x', name: 'PULSE', date: null, files: [], lines: ['Project IC: Estelle', 'Logistics: Sui Yang, Jerome', 'Jia Xuan to help', 'Food by Tan family'] }, v)
+  it('finds unique first names, given-name pairs and nicknames; marks IC', () => {
+    expect(hits.get('e')).toMatchObject({ ic: true })
+    expect(hits.get('s')).toMatchObject({ ic: false })
+    expect(hits.has('j')).toBe(true)
+  })
+  it('never matches a shared part ("Jia Xuan") or a surname alone ("Tan")', () => {
+    expect(hits.has('w') || hits.has('k')).toBe(false)
+    expect(hits.has('t')).toBe(false)
+  })
+  it('reads event dates', () => {
+    expect(eventDate('Drone Workshop', ['Date: Saturday, 31 October 2026'])).toBe('2026-10-31')
+    expect(eventDate('PULSE 16/01/2027', [])).toBe('2027-01-16')
+  })
+  it('reads pptx slide text', async () => {
+    const { zipSync, strToU8 } = await import('fflate')
+    const xml = (t: string) => strToU8(`<p:sld><a:p><a:r><a:t>${t}</a:t></a:r></a:p></p:sld>`)
+    const zip = zipSync({ 'ppt/slides/slide2.xml': xml('Second'), 'ppt/slides/slide1.xml': xml('First &amp; one') })
+    expect(await pptxLines(zip.buffer as ArrayBuffer)).toEqual(['First & one', 'Second'])
+  })
+})
+
 // ── Rules ──
 const Y1_DATES = ['2025-11-06', '2026-01-08', '2026-02-05', '2026-04-10', '2026-05-07', '2026-06-04', '2026-07-02', '2026-09-10']
 const mtg = (dates: string[]): Meeting[] => dates.map((date, i) => ({ id: 'm' + i, date, ordinal: i + 1, source_file: null, batch_id: null }))
@@ -175,11 +255,21 @@ describe('rules', () => {
     const ctx = buildCtx({ settings: S, people: [person('a', 'Member')], meetings: ms, attendance: rows }, '2026-05-08')
     expect(grlStats(ctx.people[0], termYears(S)[0], ctx)).toMatchObject({ H: 1, P: 4, required: 2, allowed: 2 })
   })
-  it('observer window is inclusive: approved 15 Jan → ends 15 Jul; 16 Jul does not count', () => {
-    const ms = mtg(['2026-02-05', '2026-07-15', '2026-07-16'])
-    const p = { ...person('o', 'Observer', '2026-02-05'), pa_approved_on: '2026-01-15', observer_window_ends: null } as any
-    const ctx = buildCtx({ settings: S, people: [p], meetings: ms, attendance: att(ms, 'o', ['present', 'present', 'present'], 'Observer') }, '2026-08-01')
-    expect(observerStats(p, ctx)).toMatchObject({ end: '2026-07-15', attended: 2, status: 'expired' })
+  it('observer window starts at the first Observer meeting and is inclusive: 15 Jan → 15 Jul; 16 Jul does not count', () => {
+    const ms = mtg(['2026-01-15', '2026-07-15', '2026-07-16'])
+    const p = person('o', 'Observer', '2026-01-15')
+    const ctx = buildCtx({ settings: S, people: [p], meetings: ms, attendance: att(ms, 'o', ['absent_apologies', 'present', 'present'], 'Observer') }, '2026-08-01')
+    expect(observerStats(p, ctx)).toMatchObject({ start: '2026-01-15', end: '2026-07-15', attended: 1, status: 'expired' })
+  })
+  it('no minutes by the 7th of the next month = no meeting; you can override', () => {
+    const held = new Set(['2026-10'])
+    expect(monthState('2026-10-01', held, S, '2026-12-05')).toBe('held')
+    expect(monthState('2026-11-01', held, S, '2026-12-05')).toBe('pending')
+    expect(monthState('2026-11-01', held, S, '2026-12-08')).toBe('none_auto')
+    expect(monthState('2026-11-01', held, { ...S, meetingExpected: ['2026-11'] }, '2026-12-08')).toBe('pending')
+    expect(monthState('2027-01-01', held, S, '2026-12-05')).toBe('planned')
+    expect(monthState('2027-01-01', held, { ...S, noMeetingSpecific: ['2027-01'] }, '2026-12-05')).toBe('none')
+    expect(monthState('2027-08-01', held, S, '2026-12-05')).toBe('none')
   })
   it('GRMs get no negative flags', () => {
     const ms = mtg(Y1_DATES)

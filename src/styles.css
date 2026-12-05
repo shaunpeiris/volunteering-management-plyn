@@ -113,6 +113,14 @@ button.kpi.on { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blu
 .item .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 @media (min-width: 900px) { .item .actions { margin-top: 0; } .item .body { display: flex; gap: 12px; align-items: center; } .item .body .grow { flex: 1; } }
 
+.sev { width: 10px; height: 10px; border-radius: 50%; flex: none; margin-top: 6px; background: transparent; border: 1px solid var(--border); }
+.sev-critical { background: var(--red); border-color: var(--red); }
+.sev-warn { background: #e8902a; border-color: #e8902a; }
+.sev-info { background: var(--yellow); border-color: var(--yellow); }
+.sev-good { background: var(--green); border-color: var(--green); }
+.filters { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; margin: 12px 0; }
+.filters input { grid-column: 1 / -1; }
+@media (min-width: 900px) { .filters { grid-template-columns: 2fr repeat(4, 1fr); } .filters input { grid-column: auto; } }
 .field { display: flex; flex-direction: column; gap: 4px; }
 .field label, .label { font-size: 13px; color: var(--muted); font-weight: 500; }
 
@@ -121,9 +129,7 @@ button.kpi.on { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blu
 table { border-collapse: collapse; width: 100%; font-size: 14px; }
 th, td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
 th { font-size: 12px; color: var(--muted); font-weight: 600; background: #fafaf7; position: sticky; top: 0; }
-.heat td.cell { text-align: center; padding: 0; }
-.heat td.cell button { width: 34px; height: 34px; border: 0; background: none; font-size: 15px; cursor: pointer; }
-.heat td.cell button:disabled { cursor: default; }
+.heat td.cell { text-align: center; padding: 6px 4px; font-size: 15px; min-width: 34px; }
 .heat .sticky { position: sticky; left: 0; background: var(--surface); z-index: 1; max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
 .heat tr.group td { background: #f3f3ee; font-weight: 600; color: var(--blue); }
 .p { color: var(--green); } .awa { color: var(--amber); } .a { color: var(--red); } .ne { color: #b8b8b0; }

@@ -8,7 +8,15 @@ const GSHEET = 'application/vnd.google-apps.spreadsheet'
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
-export type DriveFile = { id: string; name: string; mimeType: string }
+export type DriveFile = { id: string; name: string; mimeType: string; modifiedTime?: string }
+export const MIME = {
+  folder: 'application/vnd.google-apps.folder',
+  gdoc: 'application/vnd.google-apps.document',
+  gslides: 'application/vnd.google-apps.presentation',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  pdf: 'application/pdf',
+}
 
 let gis: Promise<void> | null = null
 /** Load Google's sign-in script ahead of the click, so the consent popup isn't blocked. */
@@ -88,16 +96,24 @@ export async function fetchSheet(url: string, token: string): Promise<File> {
   return downloadFile(meta, token)
 }
 
-export async function listMinutes(url: string, token: string): Promise<DriveFile[]> {
-  const id = idFromUrl(url)
-  if (!id) throw new Error('The minutes folder link in Settings doesn\'t look like a Google link.')
+/** Everything directly inside a folder (files and subfolders). Accepts a link or an id. */
+export async function listFolder(urlOrId: string, token: string): Promise<DriveFile[]> {
+  const id = idFromUrl(urlOrId)
+  if (!id) throw new Error('That folder link doesn\'t look like a Google Drive link.')
   const out: DriveFile[] = []
   let page = ''
   do {
     const q = encodeURIComponent(`'${id}' in parents and trashed = false`)
-    const r = await (await drive(`files?q=${q}&fields=nextPageToken,files(id,name,mimeType)&pageSize=200&supportsAllDrives=true&includeItemsFromAllDrives=true${page ? `&pageToken=${page}` : ''}`, token)).json()
+    const r = await (await drive(`files?q=${q}&fields=nextPageToken,files(id,name,mimeType,modifiedTime)&pageSize=200&supportsAllDrives=true&includeItemsFromAllDrives=true${page ? `&pageToken=${page}` : ''}`, token)).json()
     out.push(...r.files)
     page = r.nextPageToken ?? ''
   } while (page)
-  return out.filter(f => f.mimeType === GDOC || f.mimeType === DOCX || f.mimeType === 'application/pdf' || /\.(docx|pdf)$/i.test(f.name))
+  return out
+}
+
+export const isMinutesFile = (f: DriveFile) => f.mimeType === GDOC || f.mimeType === DOCX || f.mimeType === MIME.pdf || /\.(docx|pdf)$/i.test(f.name)
+
+/** Plain text of a Google Slides or Google Doc (Drive export). */
+export async function exportText(f: DriveFile, token: string): Promise<string> {
+  return (await drive(`files/${f.id}/export?mimeType=text%2Fplain`, token)).text()
 }

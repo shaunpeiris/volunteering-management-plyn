@@ -1,4 +1,7 @@
+// Settings live in this browser only. Nothing about volunteers is stored here.
+
 export type Settings = {
+  name: string                      // your name, used as {sender_name} in messages
   termName: string
   termStart: string
   termEnd: string
@@ -9,19 +12,19 @@ export type Settings = {
   newSignupCriticalDays: number
   grlFollowupDays: number
   paPendingDays: number
-  defaultFollowupDays: number
-  claimHours: number
   noMeetingMonths: number[]         // every year, 1-12 (August by default)
-  noMeetingSpecific: string[]       // 'YYYY-MM' one-off gaps
-  intakeFlagsFrom: string           // intake flags only for sign-ups on/after this date
+  noMeetingSpecific: string[]       // 'YYYY-MM' marked "no meeting" by you
+  meetingExpected: string[]         // 'YYYY-MM' you marked as "meeting held, minutes missing"
+  intakeFlagsFrom: string           // follow-up flags only for sign-ups on/after this date
   nextMeeting: string
   nextBrief: string
   links: { telegram_channel: string; telegram_group: string; pa_form_link: string; faq_link: string }
-  templates: Record<string, string> // overrides of the default template text
-  google: { clientId: string; sheetUrl: string; masterlistUrl: string; folderUrl: string; ignored: string[] }
+  templates: Record<string, string> // your edits to the default template text
+  google: { clientId: string; sheetUrl: string; folderUrl: string; eventsUrl: string }
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  name: '',
   termName: '4th Term',
   termStart: '2025-09-30',
   termEnd: '2027-09-30',
@@ -32,10 +35,9 @@ export const DEFAULT_SETTINGS: Settings = {
   newSignupCriticalDays: 7,
   grlFollowupDays: 21,
   paPendingDays: 30,
-  defaultFollowupDays: 7,
-  claimHours: 48,
   noMeetingMonths: [8],
-  noMeetingSpecific: ['2025-10', '2025-12', '2026-03'],
+  noMeetingSpecific: [],
+  meetingExpected: [],
   intakeFlagsFrom: '2025-09-30',
   nextMeeting: '',
   nextBrief: '',
@@ -50,24 +52,48 @@ export const DEFAULT_SETTINGS: Settings = {
   // and the links only open for Google accounts the files are shared with.
   google: {
     clientId: '760441862638-ogq03ik88ktg1n0c3gjlg4ukhq0d1tda.apps.googleusercontent.com',
-    sheetUrl: 'https://docs.google.com/spreadsheets/d/1zxvr4jHg-yAo3Gy-qXG7t2rdKskXEuET2lPZ9Nm-MNI/edit',
-    masterlistUrl: 'https://docs.google.com/spreadsheets/d/1QFL3sTmPLRrQzUn7dHGCMMnEellB1n-odruNisIcv4k/edit',
+    sheetUrl: 'https://docs.google.com/spreadsheets/d/1zxvr4jHg-yAo3Gy-qXG7t2rdKskXEuET2lPZ9Nm-MNI/edit#gid=2087285393',
     folderUrl: 'https://drive.google.com/drive/folders/1b-eWUZH1jzj7scfp39SeX5TxrmQ15kpV',
-    ignored: [],
+    eventsUrl: 'https://drive.google.com/drive/folders/1VfiGz9dGnZfeorgZMhTDVUgI8_ZGET0U',
   },
 }
 
-export const withDefaults = (data: Partial<Settings> | null | undefined): Settings => ({
-  ...DEFAULT_SETTINGS,
-  ...(data ?? {}),
-  links: { ...DEFAULT_SETTINGS.links, ...(data?.links ?? {}) },
-  templates: { ...(data?.templates ?? {}) },
-  // A blank saved field falls back to the default, so earlier empty saves don't hide the defaults.
-  google: {
-    clientId: data?.google?.clientId || DEFAULT_SETTINGS.google.clientId,
-    sheetUrl: data?.google?.sheetUrl || DEFAULT_SETTINGS.google.sheetUrl,
-    masterlistUrl: data?.google?.masterlistUrl || DEFAULT_SETTINGS.google.masterlistUrl,
-    folderUrl: data?.google?.folderUrl || DEFAULT_SETTINGS.google.folderUrl,
-    ignored: data?.google?.ignored ?? [],
-  },
-})
+export function withDefaults(data: Partial<Settings> | null | undefined): Settings {
+  const g = data?.google
+  return {
+    ...DEFAULT_SETTINGS,
+    ...(data ?? {}),
+    links: { ...DEFAULT_SETTINGS.links, ...(data?.links ?? {}) },
+    templates: { ...(data?.templates ?? {}) },
+    // A blank field falls back to the default.
+    google: {
+      clientId: g?.clientId || DEFAULT_SETTINGS.google.clientId,
+      sheetUrl: g?.sheetUrl || DEFAULT_SETTINGS.google.sheetUrl,
+      folderUrl: g?.folderUrl || DEFAULT_SETTINGS.google.folderUrl,
+      eventsUrl: g?.eventsUrl || DEFAULT_SETTINGS.google.eventsUrl,
+    },
+  }
+}
+
+const KEY = 'plyn-vm-settings'
+const OLD_DB = 'plyn-vm-hub-db' // earlier version's local database
+
+export function loadSettings(): Settings {
+  try {
+    const saved = localStorage.getItem(KEY)
+    if (saved) return withDefaults(JSON.parse(saved))
+    // One-time move from the earlier version: keep your name and settings, then delete its stored volunteer data.
+    const old = JSON.parse(localStorage.getItem(OLD_DB) ?? 'null')
+    if (old) {
+      const s = withDefaults({ ...(old.settings?.[0]?.data ?? {}), name: old.app_user?.[0]?.name ?? '' })
+      localStorage.setItem(KEY, JSON.stringify(s))
+      localStorage.removeItem(OLD_DB)
+      return s
+    }
+  } catch { /* fall through */ }
+  return withDefaults(null)
+}
+
+export function persistSettings(s: Settings) {
+  try { localStorage.setItem(KEY, JSON.stringify(s)) } catch { /* private mode: keep in memory */ }
+}

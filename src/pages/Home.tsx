@@ -1,225 +1,178 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useApp } from '../App'
-import { addDays, addMonths, fmt } from '../lib/dates'
-import { must, saveSettings, sb } from '../lib/db'
-import { roleCat } from '../lib/minutes'
-import { flagHidden, grlStats, plannedMeetings, priority, SEV_ICON, termYearOf, uploadReminder, type Flag } from '../lib/rules'
-import type { Person } from '../lib/types'
-import { RoleBadge, STAGE_LABEL } from '../ui'
+import { fmt } from '../lib/dates'
+import { normalise } from '../lib/names'
+import { LOW_ATTENDANCE, plannedMeetings, termYears } from '../lib/rules'
+import { INTEREST_LABEL, sheetCellLink, STATUS_LABEL, wantsGrl, type Signup } from '../lib/signups'
+import { RoleBadge, SevDot } from '../ui'
 
-const KPI_GROUPS: { key: string; label: string; codes: string[] }[] = [
-  { key: 'new', label: 'Not contacted', codes: ['NEW_UNCONTACTED'] },
-  { key: 'grl', label: 'GRL-keen, not actioned', codes: ['GRL_INTEREST_UNACTIONED'] },
-  { key: 'pa', label: 'PA approval / Observer setup', codes: ['BRIEF_NO_PA', 'PA_PENDING_LONG', 'PA_DATE_MISSING', 'APPROVED_NO_BRIEF'] },
-  { key: 'low', label: 'Low attendance', codes: ['GRL_WATCH', 'GRL_AT_LIMIT', 'GRL_NOT_MET', 'CONSECUTIVE_MISSES', 'NEVER_ATTENDED', 'OBS_BEHIND', 'OBS_CANT_FINISH', 'OBS_WINDOW_EXPIRED'] },
-  { key: 'coffee', label: 'Ready for coffee chat', codes: ['OBS_READY_COFFEE'] },
+const KPIS: { key: string; label: string; codes: string[]; list: 'signups' | 'followups' }[] = [
+  { key: 'new', label: 'Not contacted', codes: ['NEW_UNCONTACTED'], list: 'signups' },
+  { key: 'grl', label: 'Want GRL, no PA form yet', codes: ['GRL_INTEREST_UNACTIONED'], list: 'signups' },
+  { key: 'pa', label: 'Awaiting PA approval', codes: ['BRIEF_NO_PA', 'PA_PENDING_LONG'], list: 'signups' },
+  { key: 'low', label: 'Low attendance', codes: LOW_ATTENDANCE, list: 'followups' },
+  { key: 'coffee', label: 'Ready for coffee chat', codes: ['OBS_READY_COFFEE'], list: 'followups' },
 ]
 
 export default function Home() {
-  const { me, ctx, flags, isVm, data } = useApp()
-  const ty = termYearOf(ctx.today, ctx.s)
-  const held = ty ? ctx.meetings.filter(m => m.date >= ty.start && m.date <= ty.end).length : 0
-  const projected = ty ? held + plannedMeetings(ctx.today, ty.start, ty.end, ctx.held, ctx.s) : 0
+  const { s, ctx, cache, syncing, sync, report, signups, flags } = useApp()
+  const [kpi, setKpi] = useState<string | null>(null)
   const hour = Number(new Date().toLocaleString('en-SG', { hour: 'numeric', hour12: false, timeZone: 'Asia/Singapore' }))
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  const years = termYears(s).filter(t => t.start <= ctx.today).map(t => {
+    const held = ctx.meetings.filter(m => m.date >= t.start && m.date <= t.end).length
+    return ctx.today > t.end ? `Year ${t.index}: ${held} meetings` : `Year ${t.index}: ${held} of ~${held + plannedMeetings(ctx.today, t.start, t.end, ctx.held, s)} meetings`
+  })
+  const count = (k: typeof KPIS[number]) => k.list === 'signups'
+    ? signups.filter(x => x.flag && k.codes.includes(x.flag.code)).length
+    : flags.filter(f => k.codes.includes(f.code)).length
+  const active = KPIS.find(k => k.key === kpi) ?? null
+  const unused = Object.values(cache.minutes).filter(f => !f.meeting)
 
   return (
     <>
-      <div className="spread" style={{ marginBottom: 16 }}>
-        <h1 style={{ margin: 0 }}>{greet}, {me.name.split(' ')[0]} 👋</h1>
-        <span className="muted small">{ctx.s.termName}{ty ? ` · Year ${ty.index} · ${held} of ~${projected} meetings held` : ''}</span>
+      <div className="spread" style={{ marginBottom: 12 }}>
+        <h1 style={{ margin: 0 }}>{greet}, {s.name.split(' ')[0]}</h1>
+        <span className="muted small">{s.termName} · {years.join(' · ')}</span>
       </div>
-      {isVm ? <Inbox /> : <ViewerHome />}
-      <PipelineCounts counts={data.pipelineCounts} />
-      {!flags.length && !ctx.meetings.length && (
-        <div className="banner blue">Start by importing the form responses and uploading your minutes in <a href="#/upload">Upload</a>.</div>
+
+      <div className="card spread">
+        <span className="small">
+          {cache.syncedAt
+            ? <>Last synced {new Date(cache.syncedAt).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · {signups.length} sign-ups · {ctx.meetings.length} meetings · {cache.events.length} events</>
+            : <>Not synced yet. Sync to read the volunteer responses, meeting minutes and event slides from Google Drive.</>}
+        </span>
+        <div className="row">
+          <button className="btn primary" disabled={!!syncing} onClick={sync}>{syncing || 'Sync from Google'}</button>
+          <button className="btn" disabled={!cache.syncedAt} onClick={report}>Download report (.xlsx)</button>
+        </div>
+      </div>
+      {Object.entries(cache.errors).map(([k, e]) => <div key={k} className="banner red small"><b>{k === 'sheet' ? 'Volunteer responses' : k === 'minutes' ? 'Meeting minutes' : 'Event slides'}:</b> {e}</div>)}
+      {!!unused.length && (
+        <details className="banner small"><summary>{unused.length} minutes file(s) not used</summary>
+          {unused.map(f => <div key={f.name}>{f.name}: {f.note}</div>)}
+        </details>
       )}
+
+      <div className="kpis">
+        {KPIS.map(k => (
+          <button key={k.key} className={`kpi ${kpi === k.key ? 'on' : ''}`} aria-pressed={kpi === k.key} onClick={() => setKpi(kpi === k.key ? null : k.key)}>
+            <b>{count(k)}</b><span>{k.label}</span>
+          </button>
+        ))}
+      </div>
+      {active && (
+        <div className="banner blue row">
+          <span className="grow">Showing only <b>{active.label}</b>.</span>
+          <button className="btn sm" onClick={() => setKpi(null)}>Show all</button>
+        </div>
+      )}
+      {(!active || active.list === 'signups') && <SignupList codes={active?.codes ?? null} />}
+      {(!active || active.list === 'followups') && <Followups codes={active?.codes ?? null} />}
     </>
   )
 }
 
-function Inbox() {
-  const { me, ctx, flags, data, person, openProfile, message, run } = useApp()
-  const people = data.people as Person[]
-  const mineExists = people.some(p => p.buddy_email === me.email)
-  const [owner, setOwner] = useState<'mine' | 'unassigned' | 'all'>(mineExists ? 'mine' : 'all')
-  const [kind, setKind] = useState<'all' | 'intake' | 'attendance'>('all')
-  const [kpi, setKpi] = useState<string | null>(null)
-  const [selected, setSelected] = useState<string[]>([])
-  const [showHidden, setShowHidden] = useState(false)
-  const reminder = uploadReminder(ctx)
+function SignupList({ codes }: { codes: string[] | null }) {
+  const { s, cache, signups, openPerson, message } = useApp()
+  const [q, setQ] = useState('')
+  const [interest, setInterest] = useState('all')
+  const [contact, setContact] = useState('all')
+  const [status, setStatus] = useState('all')
+  const [period, setPeriod] = useState<'term' | 'all'>('term')
 
-  const rows = useMemo(() => flags.map(f => ({ f, p: person(f.personId) as Person, hidden: flagHidden(f, ctx) }))
-    .filter(r => r.p)
-    .map(r => ({ ...r, score: priority(r.f, r.p, ctx) }))
-    .sort((a, b) => b.score - a.score), [flags, ctx, person])
-
-  const visible = rows.filter(({ f, p, hidden }) =>
-    !hidden &&
-    (owner === 'all' || (owner === 'mine' ? p.buddy_email === me.email : !p.buddy_email)) &&
-    (kind === 'all' || f.category === kind) &&
-    (!kpi || KPI_GROUPS.find(g => g.key === kpi)!.codes.includes(f.code)))
-  const hiddenRows = rows.filter(r => r.hidden)
-  const key = (f: Flag) => `${f.personId}|${f.code}`
-
-  const snooze = (f: Flag, until: string) => run(async () => {
-    must(await sb.from('flag_state').upsert({ person_id: f.personId, code: f.code, snoozed_until: until, resolved_on: null }))
-  }, `Snoozed until ${fmt(until)}`)
-  const resolve = (f: Flag) => {
-    const note = prompt('Resolve with a note (it reappears after the next minutes upload if still true):')
-    if (note === null) return
-    run(async () => {
-      must(await sb.from('flag_state').upsert({ person_id: f.personId, code: f.code, resolved_on: ctx.today, resolved_by: me.email, note, snoozed_until: null }))
-    }, 'Resolved')
-  }
-  const unhide = (f: Flag) => run(async () => { must(await sb.from('flag_state').delete().match({ person_id: f.personId, code: f.code })) })
-  const markNoMeeting = (month: string) => run(() => saveSettings({ ...ctx.s, noMeetingSpecific: [...ctx.s.noMeetingSpecific, month] }), 'Marked as no meeting')
+  const list = signups.filter(x =>
+    (!codes || (x.flag && codes.includes(x.flag.code))) &&
+    (period === 'all' || x.signedUp >= s.termStart) &&
+    (!q || normalise(x.name).includes(normalise(q))) &&
+    (interest === 'all' || (interest === 'grl' ? wantsGrl(x.interest) : x.interest === interest)) &&
+    (contact === 'all' || (contact === 'no' ? !x.contact : !!x.contact)) &&
+    (status === 'all' || (x.offRamp ?? x.stage) === status))
+  const statuses = [...new Set(signups.map(x => x.offRamp ?? x.stage))]
 
   return (
-    <>
-      {ctx.s.google.clientId && (ctx.s.google.sheetUrl || ctx.s.google.folderUrl) && (
-        <div className="banner blue row">
-          <span className="grow">Pull new sign-ups and minutes from Google Drive.</span>
-          <a className="btn sm" href="#/upload?sync">Sync from Google</a>
-        </div>
-      )}
-      {reminder && (
-        <div className="banner row">
-          <span className="grow">No minutes uploaded for the {fmt(reminder.date)} meeting yet.</span>
-          <a className="btn sm" href="#/upload">Upload</a>
-          <button className="btn sm" onClick={() => markNoMeeting(reminder.month)}>Mark no meeting</button>
-        </div>
-      )}
-      <div className="kpis">
-        {KPI_GROUPS.map(g => (
-          <button key={g.key} className={`kpi ${kpi === g.key ? 'on' : ''}`} onClick={() => setKpi(kpi === g.key ? null : g.key)} aria-pressed={kpi === g.key}>
-            <b>{rows.filter(r => !r.hidden && g.codes.includes(r.f.code)).length}</b><span>{g.label}</span>
-          </button>
-        ))}
+    <section className="card">
+      <div className="spread"><h2 style={{ margin: 0 }}>Sign-ups <span className="muted small">({list.length}, newest first)</span></h2></div>
+      <div className="filters">
+        <input type="search" placeholder="Search name" value={q} onChange={e => setQ(e.target.value)} aria-label="Search name" />
+        <select value={interest} onChange={e => setInterest(e.target.value)} aria-label="Interest">
+          <option value="all">Any interest</option><option value="grl">Wants to be a GRL</option><option value="adhoc">Ad-hoc only</option><option value="unsure">Unsure</option>
+        </select>
+        <select value={contact} onChange={e => setContact(e.target.value)} aria-label="Contacted">
+          <option value="all">Contacted or not</option><option value="no">Not contacted</option><option value="yes">Contacted</option>
+        </select>
+        <select value={status} onChange={e => setStatus(e.target.value)} aria-label="Status">
+          <option value="all">Any status</option>{statuses.map(k => <option key={k} value={k}>{STATUS_LABEL[k]}</option>)}
+        </select>
+        <select value={period} onChange={e => setPeriod(e.target.value as 'term' | 'all')} aria-label="Period">
+          <option value="term">Since {s.termName} started</option><option value="all">All sign-ups</option>
+        </select>
       </div>
-      {kpi && (
-        <div className="banner blue row">
-          <span className="grow">Showing only <b>{KPI_GROUPS.find(g => g.key === kpi)!.label}</b> ({visible.length} of {rows.filter(r => !r.hidden).length}).</span>
-          <button className="btn sm" onClick={() => setKpi(null)}>Show all ✕</button>
-        </div>
-      )}
-      <div className="spread" style={{ marginBottom: 10 }}>
-        <div className="row">
-          <div className="seg" role="group" aria-label="Owner">
-            {(['mine', 'unassigned', 'all'] as const).map(o => <button key={o} className={owner === o ? 'on' : ''} onClick={() => setOwner(o)}>{o[0].toUpperCase() + o.slice(1)}</button>)}
+      <div className="list">
+        {!list.length && <div className="item muted small">{cache.sheet ? 'No sign-ups match these filters.' : 'Sync to load the volunteer responses.'}</div>}
+        {list.map(x => <SignupRow key={x.key} x={x} onOpen={() => openPerson({ signupKey: x.key })} onMessage={() => message({ name: x.name, phone: x.phone, template: x.flag?.template ?? (wantsGrl(x.interest) ? 'welcome_grl' : 'welcome_adhoc'), memberId: x.memberId })} />)}
+      </div>
+    </section>
+  )
+}
+
+function SignupRow({ x, onOpen, onMessage }: { x: Signup; onOpen: () => void; onMessage: () => void }) {
+  const { s, cache } = useApp()
+  const link = sheetCellLink(s.google.sheetUrl, x.latest.rowNumber, cache.sheet?.colOf.contacted ?? cache.sheet?.colOf.contactedBy)
+  return (
+    <div className="item">
+      <SevDot severity={x.flag?.severity} />
+      <div className="grow body">
+        <div className="grow">
+          <div className="row">
+            <button className="linkbtn" onClick={onOpen}>{x.name}</button>
+            <span className={`badge ${wantsGrl(x.interest) ? 'blue' : ''}`}>{INTEREST_LABEL[x.interest]}</span>
+            <span className="badge">{STATUS_LABEL[x.offRamp ?? x.stage]}</span>
           </div>
-          <select value={kind} onChange={e => setKind(e.target.value as any)} style={{ width: 'auto' }} aria-label="Type">
-            <option value="all">All types</option><option value="intake">Intake</option><option value="attendance">Attendance</option>
-          </select>
+          <div className="small muted">
+            Signed up {fmt(x.signedUp)}{x.rows.length > 1 ? ` (${x.rows.length} times)` : ''} · {x.contact
+              ? <>Contacted by {x.contact.by || 'VM'}{x.contact.on ? ` on ${fmt(x.contact.on)}` : ' (date not recorded)'}</>
+              : <b style={{ color: 'var(--red)' }}>Not contacted</b>}
+          </div>
+          {x.flag && <div className="small">{x.flag.reason}</div>}
         </div>
-        <button className="btn primary" disabled={!selected.length}
-          onClick={() => message(selected.map(k => { const [personId, code] = k.split('|'); return { personId, template: flags.find(f => f.personId === personId && f.code === code)?.template ?? null } }))}>
-          Bulk message{selected.length ? ` (${selected.length})` : ''}
-        </button>
+        <div className="actions">
+          {x.phone && <button className="btn sm primary" onClick={onMessage}>Message</button>}
+          {link && <a className="btn sm" href={link} target="_blank" rel="noreferrer">Update in sheet</a>}
+        </div>
       </div>
-      <div className="card flush list">
-        {!visible.length && <div className="item muted">Nothing to action here. 🎉</div>}
-        {visible.map(({ f, p }) => {
-          const claimed = p.claimed_by && p.claimed_by !== me.email && p.claimed_at && Date.now() - Date.parse(p.claimed_at) < ctx.s.claimHours * 3600e3
+    </div>
+  )
+}
+
+function Followups({ codes }: { codes: string[] | null }) {
+  const { flags, member, signups, openPerson, message, cache } = useApp()
+  const list = flags.filter(f => !codes || codes.includes(f.code))
+  return (
+    <section className="card">
+      <h2>Attendance follow-ups <span className="muted small">({list.length})</span></h2>
+      <div className="list">
+        {!list.length && <div className="item muted small">{Object.keys(cache.minutes).length ? 'No attendance follow-ups.' : 'Sync to load the meeting minutes.'}</div>}
+        {list.map(f => {
+          const p = member(f.personId)!
+          const phone = signups.find(x => x.memberId === p.id)?.phone ?? null
           return (
-            <div className="item" key={key(f)}>
-              <input type="checkbox" aria-label={`Select ${p.full_name}`} checked={selected.includes(key(f))}
-                onChange={e => setSelected(e.target.checked ? [...selected, key(f)] : selected.filter(k => k !== key(f)))} />
-              <span className="icon" role="img" aria-label={f.positive ? 'positive' : f.severity}>{f.positive ? '✨' : SEV_ICON[f.severity]}</span>
+            <div className="item" key={f.personId + f.code}>
+              <SevDot severity={f.severity} positive={f.positive} />
               <div className="grow body">
                 <div className="grow">
-                  <div className="row">
-                    <button className="linkbtn" onClick={() => openProfile(p.id)}>{p.full_name}</button>
-                    <RoleBadge title={p.role_title} />
-                    {!p.role_title && p.stage && <span className="badge">{STAGE_LABEL[p.stage]}</span>}
-                  </div>
+                  <div className="row"><button className="linkbtn" onClick={() => openPerson({ memberId: p.id })}>{p.full_name}</button><RoleBadge title={p.role_title} /></div>
                   <div className="small">{f.reason}</div>
-                  <div className="small muted">
-                    {p.buddy_email ? `Buddy: ${p.buddy_email.split('@')[0]}` : 'Unassigned'}
-                    {claimed && <> · <b>{p.claimed_by!.split('@')[0]} is handling this</b> (since {new Date(p.claimed_at!).toLocaleString('en-SG', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' })})</>}
-                  </div>
                 </div>
                 <div className="actions">
-                  <button className="btn sm primary" onClick={() => message([{ personId: p.id, template: f.template }])}>Message</button>
-                  <select className="btn sm" style={{ width: 'auto', minHeight: 34 }} value="" aria-label="Snooze"
-                    onChange={e => e.target.value && snooze(f, e.target.value)}>
-                    <option value="">Snooze…</option>
-                    <option value={addDays(ctx.today, 7)}>1 week</option>
-                    <option value={addMonths(ctx.today, 1)}>1 month</option>
-                    {ctx.s.nextMeeting > ctx.today && <option value={addDays(ctx.s.nextMeeting, 1)}>Until next meeting</option>}
-                  </select>
-                  <button className="btn sm" onClick={() => resolve(f)}>Resolve</button>
+                  {phone && f.template && <button className="btn sm primary" onClick={() => message({ name: p.nick ?? p.full_name, phone, template: f.template, memberId: p.id })}>Message</button>}
+                  <button className="btn sm" onClick={() => openPerson({ memberId: p.id })}>Attendance</button>
                 </div>
               </div>
             </div>
           )
         })}
       </div>
-      {!!hiddenRows.length && (
-        <div className="card">
-          <button className="linkbtn" onClick={() => setShowHidden(!showHidden)}>{showHidden ? '▾' : '▸'} Snoozed / resolved ({hiddenRows.length})</button>
-          {showHidden && hiddenRows.map(({ f, p, hidden }) => (
-            <div key={key(f)} className="spread small" style={{ padding: '8px 0', borderTop: '1px solid var(--border)' }}>
-              <span>{p.full_name}: {f.reason} <span className="badge">{hidden}</span></span>
-              <button className="btn sm" onClick={() => unhide(f)}>Restore</button>
-            </div>
-          ))}
-        </div>
-      )}
-    </>
-  )
-}
-
-function ViewerHome() {
-  const { ctx, flags, person } = useApp()
-  const ty = termYearOf(ctx.today, ctx.s)
-  const yearMeetings = ty ? ctx.meetings.filter(m => m.date >= ty.start && m.date <= ty.end) : []
-  let present = 0, expected = 0
-  ctx.rowsByPerson.forEach(rows => rows.forEach(r => {
-    if (!yearMeetings.some(m => m.id === r.meeting_id) || r.status === 'not_expected') return
-    expected++; if (r.status === 'present') present++
-  }))
-  const grls = ctx.people.filter(p => ['grl', 'kob'].includes(roleCat(p.role_title)) && p.roster_joined_on && !p.roster_left_on)
-  const st = ty ? grls.map(p => grlStats(p, ty, ctx).status) : []
-  const att = flags.filter(f => f.category === 'attendance')
-  return (
-    <>
-      <div className="kpis">
-        <div className="kpi"><b>{yearMeetings.length}</b><span>Meetings held this year</span></div>
-        <div className="kpi"><b>{expected ? Math.round((present / expected) * 100) : 0}%</b><span>Average turnout</span></div>
-        <div className="kpi"><b>{st.filter(s => s === 'on_track').length} / {st.filter(s => s === 'watch' || s === 'at_limit').length} / {st.filter(s => s === 'not_met').length}</b><span>GRLs on track / nudge / below 50%</span></div>
-        <div className="kpi"><b>{ctx.people.filter(p => roleCat(p.role_title) === 'observer' && !p.roster_left_on).length}</b><span>Observers in progress</span></div>
-      </div>
-      <div className="card flush list">
-        {!att.length && <div className="item muted">No attendance flags.</div>}
-        {att.map(f => {
-          const p = person(f.personId)!
-          return (
-            <div className="item" key={f.personId + f.code}>
-              <span className="icon" aria-hidden>{f.positive ? '✨' : SEV_ICON[f.severity]}</span>
-              <div className="grow"><div className="row"><b>{p.full_name}</b><RoleBadge title={p.role_title} /></div><div className="small">{f.reason}</div></div>
-            </div>
-          )
-        })}
-      </div>
-    </>
-  )
-}
-
-function PipelineCounts({ counts }: { counts: { stage: string; off_ramp: string | null; n: number }[] }) {
-  if (!counts.length) return null
-  const active: Record<string, number> = {}, off: Record<string, number> = {}
-  for (const c of counts) {
-    const bucket = c.off_ramp ? off : active
-    const k = c.off_ramp ?? c.stage
-    bucket[k] = (bucket[k] ?? 0) + c.n
-  }
-  const order = Object.keys(STAGE_LABEL)
-  return (
-    <div className="card">
-      <h3>Pipeline</h3>
-      <div className="row">{order.filter(k => active[k]).map(k => <span key={k} className="badge blue">{STAGE_LABEL[k]}: {active[k]}</span>)}</div>
-      {!!Object.keys(off).length && <div className="row small muted" style={{ marginTop: 8 }}>Off-ramp: {order.filter(k => off[k]).map(k => `${STAGE_LABEL[k]} ${off[k]}`).join(' · ')}</div>}
-    </div>
+    </section>
   )
 }

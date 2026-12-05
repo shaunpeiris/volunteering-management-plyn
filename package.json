@@ -1,7 +1,7 @@
 {
   "name": "plyn-vm-hub",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.49.0",
     "fflate": "^0.8.2",
     "pdfjs-dist": "^4.10.38",
     "react": "^18.3.1",

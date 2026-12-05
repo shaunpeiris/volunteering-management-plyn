@@ -53,9 +53,11 @@ export type FormRow = {
   notes: string[]
   needsReview: string[]
   raw: Record<string, string>
+  rowNumber: number              // row in the sheet (1-based), for "Update in sheet" links
+  cells: [string, string][]      // the sheet's own column headers and values (address left out)
 }
 
-export type FormParseResult = { rows: FormRow[]; skipped: number; unmappedHeaders: string[] }
+export type FormParseResult = { rows: FormRow[]; skipped: number; unmappedHeaders: string[]; colOf: Record<string, number> }
 
 export const cellText = (v: unknown): string => {
   if (v == null) return ''
@@ -106,9 +108,12 @@ export function parseFormRows(table: unknown[][]): FormParseResult {
   colFields.forEach((f, i) => { if (!f && !headers[i] && firstVm >= 0 && i > firstVm) colFields[i] = 'remarks' })
   const unmappedHeaders = headers.filter((h, i) => h && !colFields[i])
 
+  const colOf: Record<string, number> = {}
+  colFields.forEach((f, i) => { if (f && colOf[f] === undefined) colOf[f] = i })
+
   const rows: FormRow[] = []
   let skipped = 0
-  for (const r of table.slice(headerIdx + 1)) {
+  for (const [k, r] of table.slice(headerIdx + 1).entries()) {
     const get: Record<string, string> = {}
     const remarks: string[] = []
     r.forEach((c, i) => {
@@ -120,12 +125,14 @@ export function parseFormRows(table: unknown[][]): FormParseResult {
     const submittedAt = parseTimestamp(get.timestamp ?? '')
     // Skip section markers ("VOLUNTEER REFRESH…") and scratch rows without a real submission.
     if (!submittedAt || !get.name || !(get.email?.includes('@') || /agree/i.test(get.pdpa ?? ''))) { skipped++; continue }
-    rows.push(cleanRow(get, remarks, submittedAt))
+    const cells = r.map((c, i) => [headers[i] || 'Remarks', cellText(c)] as [string, string])
+      .filter(([h, v]) => v && !/address/i.test(h))
+    rows.push({ ...cleanRow(get, remarks, submittedAt), rowNumber: headerIdx + k + 2, cells })
   }
-  return { rows, skipped, unmappedHeaders }
+  return { rows, skipped, unmappedHeaders, colOf }
 }
 
-function cleanRow(get: Record<string, string>, remarks: string[], submittedAt: string): FormRow {
+function cleanRow(get: Record<string, string>, remarks: string[], submittedAt: string): Omit<FormRow, 'rowNumber' | 'cells'> {
   const notes: string[] = [], needsReview: string[] = []
   const allRemarks = remarks.join(' · ')
   const conversion = get.conversion ?? ''

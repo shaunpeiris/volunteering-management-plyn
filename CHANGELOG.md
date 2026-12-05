@@ -1,0 +1,20 @@
+# Changelog
+
+Versions follow MAJOR.MINOR.PATCH: **major** = how the app works changes, **minor** = new features, **patch** = fixes and small tweaks.
+The version is shown in the app's sidebar and in Settings.
+
+## 2.0.0 (5 Dec 2026)
+The app is now a read-only dashboard over Google Drive. The sheet and Drive stay the source of truth; nothing is saved in the app.
+- **One sync** reads the volunteer response sheet, the meeting minutes folder and the event slides folder. Only new or changed files are re-read, and the results stay available when you switch pages.
+- **Home:** sign-ups newest first, with filters for interest (wants GRL / ad-hoc), contacted or not, status and period. "Update in sheet" opens that person's row in the response sheet.
+- **Attendance** is taken straight from the names in the minutes (no matching step). A warning appears only if the exact same name is listed twice in one meeting.
+- **Event participation** tab: names found in each event's slides, with IC detection.
+- **No-meeting months** are automatic: no minutes by the 7th of the next month = no meeting. Tap a month to change it.
+- The header shows Year 1 and Year 2 meeting counts together.
+- Tap any name to see their attendance, events and sign-up details (the sheet's own columns).
+- **Download report (.xlsx)** with sign-ups, attendance per term-year, event participation and follow-ups.
+- Removed: the People page, masterlist import, contact logging, snooze/resolve, buddies, the database option.
+- Message templates no longer use emojis.
+
+## 1.x (3–4 Dec 2026)
+First versions: form and minutes import with a review step, local and Supabase storage, contact log, Google Drive sync.
