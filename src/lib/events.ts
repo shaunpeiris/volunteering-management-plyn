@@ -1,6 +1,6 @@
 // Events = the project slides in the monthly meeting decks ("CHAPTER 05: OUR PROJECTS").
 // The slide title is the event name ("Drone Discovery Workshop"); the names box on the slide
-// ("Shaun, Pei Yun, Ryan, Glenda & Chen Xi") lists the people in charge.
+// ("Priscilla, Kai Wen, Marcus & Jia En") lists the people in charge.
 import { iso, monthIndex } from './dates'
 import { normalise, tokens } from './names'
 
@@ -24,12 +24,12 @@ const GENERIC_TITLE = /^(budget|statement of accounts?|details|workshop details|
 const NAME_SEP = /\s*(?:,|&|\+|\/|\band\b)\s*/i
 const NAME_PART = /^[A-Za-z][A-Za-z.'’-]*(?: [A-Za-z][A-Za-z.'’-]*){0,3}$/
 
-/** Matches a written name ("Pei Yun", "Glenda", "Chen Xi", "Jerome") to exactly one person, if possible. */
-function resolver(people: Person[]) {
+/** Matches a written name ("Kai Wen", "Priscilla", "Marcus") to exactly one person in the list, if possible. */
+function resolveIn(people: Person[]) {
   const index = people.map(p => ({ id: p.id, toks: tokens(p.name), nick: p.nick ? tokens(p.nick).join(' ') : '' }))
   const containsRun = (hay: string[], t: string[]) => {
     for (let i = 0; i + t.length <= hay.length; i++) if (t.every((x, k) => hay[i + k] === x)) return true
-    // "Peiyun" written for "Pei Yun"
+    // "Kaiwen" written for "Kai Wen"
     const squash = t.join('')
     for (let i = 0; i < hay.length; i++) for (let j = i + 2; j <= hay.length; j++) if (hay.slice(i, j).join('') === squash) return true
     return false
@@ -44,9 +44,17 @@ function resolver(people: Person[]) {
     return hits.length === 1 ? hits[0].id : hits.length > 1 ? 'ambiguous' : null
   }
 }
+type Resolve = (part: string) => string | 'ambiguous' | null
 
-/** A line like "Shaun, Pei Yun, Ryan, Glenda & Chen Xi": mostly names of people we know. */
-function namesLine(line: string, resolve: ReturnType<typeof resolver>) {
+/** Committee members (from the minutes) first; volunteers from the sign-up sheet only if no member fits. */
+function resolver(primary: Person[], fallback: Person[]): Resolve {
+  const a = resolveIn(primary), b = resolveIn(fallback)
+  return part => a(part) ?? b(part)
+}
+
+/** A line like "Priscilla, Kai Wen, Marcus & Jia En" (optionally "ICs: …"): mostly names of people we know. */
+function namesLine(raw: string, resolve: Resolve) {
+  const line = raw.replace(/^[^:]{1,25}:\s*/, '')
   if (line.includes(':') || line.length > 120) return null
   const parts = line.split(NAME_SEP).map(s => s.trim()).filter(Boolean)
   if (!parts.length || parts.length > 12 || !parts.every(p => NAME_PART.test(p))) return null
@@ -55,22 +63,25 @@ function namesLine(line: string, resolve: ReturnType<typeof resolver>) {
   return known >= 1 && known / parts.length >= 0.5 ? resolved : null
 }
 
-export function projectsFrom(decks: Deck[], people: Person[]): Project[] {
-  const resolve = resolver(people)
+export function projectsFrom(decks: Deck[], people: Person[], fallback: Person[] = []): Project[] {
+  const resolve = resolver(people, fallback)
   const projects = new Map<string, Project>()
   for (const deck of decks) {
     let chapter = ''
     for (const slide of deck.slides) {
       const lines = slide.blocks.flatMap(b => b.lines)
-      const ch = lines.map(l => l.match(CHAPTER_RE)).find(Boolean)
+      // The heading may be split over two lines in one box ("CHAPTER 05" / "OUR PROJECTS").
+      const heads = [...lines, ...slide.blocks.map(b => b.lines.join(' '))].map(l => l.match(CHAPTER_RE)).filter(Boolean) as RegExpMatchArray[]
+      const ch = heads.find(m => m[1].trim()) ?? heads[0]
       if (ch) chapter = ch[1]
       if (!/project/i.test(chapter)) continue
       const names = lines.map(l => ({ line: l, parts: namesLine(l, resolve) })).filter(x => x.parts)
+      if (!names.length) continue // project slides have a names box; budget/flow slides usually don't
       const nameText = new Set(names.map(n => n.line))
-      // Title: the slide's title box, else its biggest text, skipping the chapter header and the names box.
+      // Title: the slide's title box, else its biggest text, skipping the chapter header and names lines.
       const title = [...slide.blocks].sort((a, b) => Number(b.title) - Number(a.title) || b.size - a.size)
-        .map(b => b.lines.join(' ').trim())
-        .find(t => t.length >= 3 && t.length <= 80 && !CHAPTER_RE.test(t) && !DIVIDER_RE.test(t) && !nameText.has(t) && !GENERIC_TITLE.test(t))
+        .map(b => b.lines.filter(l => !nameText.has(l) && !CHAPTER_RE.test(l)).join(' ').trim())
+        .find(t => t.length >= 3 && t.length <= 80 && !CHAPTER_RE.test(t) && !DIVIDER_RE.test(t) && !GENERIC_TITLE.test(t))
       if (!title) continue
       const key = normalise(title)
       const p: Project = projects.get(key) ?? { key, name: title, date: null, decks: [], people: new Map(), unmatched: [] }
@@ -103,7 +114,10 @@ export function eventDate(name: string, lines: string[]): string | null {
 const decodeXml = (s: string) =>
   s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&')
 const paras = (xml: string) =>
-  xml.split(/<\/a:p>/).map(p => decodeXml(p.replace(/<a:br\/>/g, ' ').replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim()).filter(Boolean)
+  xml.split(/<\/a:p>/).map(p => decodeXml(
+    p.replace(/<a:br\b[^>]*?(?:\/>|>[\s\S]*?<\/a:br>)/g, ' ') // soft line break (self-closing or with run properties)
+      .replace(/<[^>]+>/g, ''),
+  ).replace(/\s+/g, ' ').trim()).filter(Boolean)
 
 /** Slides of a .pptx (Google Slides are exported as .pptx): each text box with its font size and whether it's the title. */
 export async function pptxSlides(buf: ArrayBuffer): Promise<Slide[]> {

@@ -13,7 +13,10 @@ export default function SettingsPage() {
   const { s: saved, setS: persist, toast } = useApp()
   const [s, setLocal] = useState<Settings>(saved)
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setLocal({ ...s, [k]: v })
-  const save = () => { persist(s); toast('Settings saved') }
+  const save = () => {
+    if (!s.name.trim()) return toast('Enter your name first (it\'s the sender in messages).')
+    persist(s); toast('Settings saved')
+  }
   const num = (k: keyof Settings, label: string, step = 1) => (
     <Field label={label}><input type="number" step={step} value={s[k] as number} onChange={e => set(k, Number(e.target.value) as never)} /></Field>
   )
@@ -57,9 +60,9 @@ export default function SettingsPage() {
         <div className="grid2">
           <Field label="Term name"><input value={s.termName} onChange={e => set('termName', e.target.value)} /></Field>
           <Field label="Follow-up flags for sign-ups from"><input type="date" value={s.intakeFlagsFrom} onChange={e => set('intakeFlagsFrom', e.target.value)} /></Field>
-          <Field label="Term start (and term-year boundary)"><input type="date" value={s.termStart} onChange={e => set('termStart', e.target.value)} /></Field>
+          <Field label="Term start"><input type="date" value={s.termStart} onChange={e => set('termStart', e.target.value)} /></Field>
           <Field label="Term end"><input type="date" value={s.termEnd} onChange={e => set('termEnd', e.target.value)} /></Field>
-          {num('threshold', 'GRL/KOB threshold (0.5 = 50% of meetings held)', 0.05)}
+          {num('threshold', 'GRL/KOB minimum share of the term\'s meetings (0.5 = 50%)', 0.05)}
           {num('consecutiveMisses', 'Missed in a row = inactive')}
           {num('observerRequired', 'Observer meetings required')}
           {num('observerWindowMonths', 'Observer window (months)')}
@@ -77,7 +80,7 @@ export default function SettingsPage() {
               </label>
             ))}
           </div>
-          <p className="small muted">Other months: change them on Attendance → Meetings by month.</p>
+          <p className="small muted">Other months: change them in Attendance → Meetings by month.</p>
         </div>
         <button className="btn primary" onClick={save}>Save</button>
       </section>

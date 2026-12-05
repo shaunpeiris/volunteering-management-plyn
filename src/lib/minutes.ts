@@ -59,8 +59,9 @@ export type ParsedMinutes = {
 }
 
 const TITLE_RE = /^(?:Mrs|Mdm|Miss|Mr|Ms|Dr)\.?(?:\s+|(?=[A-Z]))/
-const SECTION_RE = /^(PRESENT|IN ATTENDANCE|ABSENT WITH APOLOGIES|APOLOGIES|ABSENT)\s*:?$/i
-const STOP_RE = /^(remarks\s+presenter|1\s+commencement|commencement of meeting)/i
+// A heading may share a table row with the first name: "PRESENT<tab>Ms A Tan<tab>Chairman".
+const SECTION_RE = /^(PRESENT|IN ATTENDANCE|ABSENT WITH APOLOG(?:Y|IES)|APOLOG(?:Y|IES)|ABSENT)\s*:?(?:\s*\t\s*(.*))?$/i
+const STOP_RE = /^(remarks\s+presenter|\d+(\.\d+)?\.?\s+commencement|commencement of meeting)/i
 
 function dateFrom(re: RegExp, s: string): string | null {
   const m = s.match(re)
@@ -93,20 +94,10 @@ export function parseMinutesText(text: string, fileName = ''): ParsedMinutes {
     pending = ''
   }
 
-  for (const rawLine of text.split(/\r?\n/)) {
-    const line = rawLine.replace(/\s+/g, ' ').trim()
-    if (!line) continue
-    if (STOP_RE.test(line)) break
-    const sec = line.match(SECTION_RE)
-    if (sec) {
-      flush()
-      const h = sec[1].toUpperCase()
-      section = h === 'PRESENT' ? 'present' : h === 'IN ATTENDANCE' ? 'staff' : h === 'ABSENT' ? 'absent' : 'apologies'
-      continue
-    }
-    if (!section) continue
-    if (/^(page\s+)?\d+(\s+of\s+\d+)?$/i.test(line)) continue // PDF page numbers
-    if (section === 'staff') { staff.push(line); continue }
+  const handle = (line: string) => {
+    if (!section) return
+    if (/^(page\s+)?\d+(\s+of\s+\d+)?$/i.test(line)) return // PDF page numbers
+    if (section === 'staff') { staff.push(line); return }
     // A new "Mr/Ms …" line is a new person, never the end of the previous name.
     if (pending && TITLE_RE.test(line)) flush()
     const s = pending ? `${pending} ${line}` : line
@@ -117,6 +108,22 @@ export function parseMinutesText(text: string, fileName = ''): ParsedMinutes {
     } else {
       pending = s // wrapped name: join with the next line
     }
+  }
+
+  for (const rawLine of text.split(/\r?\n/)) {
+    const raw = rawLine.trim()
+    const line = raw.replace(/\s+/g, ' ')
+    if (!line) continue
+    if (STOP_RE.test(line)) break
+    const sec = raw.match(SECTION_RE)
+    if (sec) {
+      flush()
+      const h = sec[1].toUpperCase()
+      section = h === 'PRESENT' ? 'present' : h === 'IN ATTENDANCE' ? 'staff' : h === 'ABSENT' ? 'absent' : 'apologies'
+      if (sec[2]?.trim()) handle(sec[2].replace(/\s+/g, ' ').trim())
+      continue
+    }
+    handle(line)
   }
   flush()
 

@@ -3,7 +3,7 @@
 A read-only dashboard for Paya Lebar Youth Network's Volunteer Management team. It reads three things from Google Drive and shows who needs following up:
 
 1. **Volunteer response sheet**: new sign-ups, who wants to be a GRL, who hasn't been contacted, PA approval status.
-2. **Meeting minutes folder**: attendance per term-year, the 50% GRL/KOB criterion, Observer progress (3 meetings in 6 months).
+2. **Meeting minutes folder**: attendance over the whole term, the 50% GRL/KOB criterion, Observer progress (3 meetings in 6 months).
 3. **Monthly meeting slides folder**: the project slides ("Our Projects") give each event and the people in charge.
 
 **Live:** https://shaunpeiris.github.io/volunteering-management-plyn/
@@ -16,8 +16,9 @@ The app never changes anything in Drive and stores nothing on a server. Update d
 1. Open the site and enter your name (it's the sender name in message templates).
 2. **Sync from Google** on Home. Google asks you to allow read-only Drive access the first time each session.
 3. **Home:** sign-ups (newest first) with filters, the follow-up cards, and attendance follow-ups. Use **Update in sheet** to record contact in the sheet.
-4. **Attendance:** meeting attendance, the month strip (tap a month to mark no meeting / meeting held) and event participation. Tap any name for details.
+4. **Attendance:** meeting attendance for the whole term, "Meetings by month" (buttons to mark a month as no meeting / meeting held) and event participation. Tap any name for details.
 5. **Download report (.xlsx)** on Home or Attendance.
+6. **Settings → Message templates → Links:** fill in "pa contact" (the PA staff's name and email) once; the GRL welcome message uses it.
 
 ### How attendance is counted
 - Names come straight from the PRESENT / ABSENT WITH APOLOGIES lists. The same words in any order count as the same person ("Goh Kai Wen" = "Kai Wen Goh"). Different spellings count as different people.

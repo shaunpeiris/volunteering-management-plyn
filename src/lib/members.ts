@@ -19,9 +19,10 @@ const STATUS: Record<ParsedLine['section'], AttStatus> = { present: 'present', a
 
 /**
  * Same person = same words (any order, any spacing): "Goh Kai Wen" = "Kai Wen Goh", "MsTeo Yixin" = "Teo Yixin".
- * A person is expected from the first to the last meeting they're listed in; not listed in between counts as absent.
+ * A person is expected from the first meeting they're listed in. Not listed = absent, until they've been missing
+ * from `leaveAfter` minutes in a row: then they count as no longer listed (and get flagged to check if they've left).
  */
-export function buildRoster(input: ParsedMeeting[]) {
+export function buildRoster(input: ParsedMeeting[], leaveAfter = 3) {
   const meetings = [...input].sort((a, b) => a.date.localeCompare(b.date))
   const bySorted = new Map<string, Member>(), bySquash = new Map<string, Member>()
   const listings = new Map<string, Map<string, { status: AttStatus; role: string; raw: string }>>()
@@ -58,18 +59,18 @@ export function buildRoster(input: ParsedMeeting[]) {
   const people = [...new Set(bySorted.values())]
   const meetingRows: Meeting[] = meetings.map(m => ({ id: m.date, date: m.date, ordinal: m.ordinal, source_file: m.file }))
   const attendance: Attendance[] = []
-  const latest = meetings.at(-1)?.date
   for (const p of people) {
     const mine = listings.get(p.id)!
     const dates = [...mine.keys()].sort()
     const first = dates[0], last = dates[dates.length - 1]
     p.roster_joined_on = first
     p.role_title = mine.get(last)!.role
-    // Not listed after their last appearance: treat as having left from the next meeting.
-    p.roster_left_on = last === latest ? null : meetings.find(m => m.date > last)?.date ?? null
+    const after = meetings.filter(m => m.date > last)
+    const left = after.length >= leaveAfter
+    p.roster_left_on = left ? after[0].date : null
     let role = mine.get(first)!.role
     for (const m of meetings) {
-      if (m.date < first || m.date > last) continue
+      if (m.date < first || (left && m.date > last)) continue
       const l = mine.get(m.date)
       if (l) role = l.role
       attendance.push({ meeting_id: m.date, person_id: p.id, status: l ? l.status : 'absent', role_title: role, raw_line: l?.raw ?? null })

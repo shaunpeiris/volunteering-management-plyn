@@ -44,19 +44,22 @@ export function buildSignups(rows: FormRow[], s: Settings, today: string, member
 
   return [...groups].map(([key, rs]) => {
     const latest = rs[rs.length - 1]
-    const contactRow = [...rs].reverse().find(r => r.contact?.on) ?? [...rs].reverse().find(r => r.contact)
+    // Signing up again this term starts afresh: an old "No reply" or contact from 2024 doesn't carry over.
+    const rel = latest.submittedAt >= s.intakeFlagsFrom ? rs.filter(r => r.submittedAt >= s.intakeFlagsFrom) : rs
+    const newest = [...rel].reverse()
+    const contactRow = newest.find(r => r.contact?.on) ?? newest.find(r => r.contact)
     const link = linkToMember(latest.name, members)
     const sign: Signup = {
       key, name: latest.name, phone: latest.phone ?? rs.find(r => r.phone)?.phone ?? null, rows: rs, latest,
       signedUp: latest.submittedAt,
-      interest: rs.map(r => r.commitment).find(c => c !== 'unsure') ?? 'unsure',
-      stage: rs.reduce<Stage>((st, r) => furthest(st, r.stage), 'new'),
-      offRamp: [...rs].reverse().find(r => r.offRamp)?.offRamp ?? null,
+      interest: newest.map(r => r.commitment).find(c => c !== 'unsure') ?? 'unsure',
+      stage: rel.reduce<Stage>((st, r) => furthest(st, r.stage), 'new'),
+      offRamp: newest.find(r => r.offRamp)?.offRamp ?? null,
       contact: contactRow?.contact ? { by: contactRow.contact.by, on: contactRow.contact.on } : null,
-      briefingOn: rs.find(r => r.briefingOn)?.briefingOn ?? null,
-      paSubmitted: rs.some(r => r.paSubmitted),
-      paApproved: rs.some(r => r.paApproved),
-      conversion: [...rs].reverse().find(r => r.raw.conversion)?.raw.conversion ?? '',
+      briefingOn: rel.find(r => r.briefingOn)?.briefingOn ?? null,
+      paSubmitted: rel.some(r => r.paSubmitted),
+      paApproved: rel.some(r => r.paApproved),
+      conversion: newest.find(r => r.raw.conversion)?.raw.conversion ?? '',
       memberId: link?.id ?? null,
       similarLink: !!link?.similar,
       flag: null,
@@ -86,10 +89,10 @@ function signupFlag(p: Signup, s: Settings, today: string, members: Member[]): S
   }
   if (p.briefingOn && !p.paApproved) return {
     code: 'BRIEF_NO_PA', severity: 'warn', template: null,
-    reason: `Attended the volunteer brief (${fmt(p.briefingOn).replace(/^1 /, '')}) but PA approval isn't marked. Check with Michelle, then update the sheet.`,
+    reason: `Attended the volunteer brief (${fmt(p.briefingOn).replace(/^1 /, '')}) but PA approval isn't marked. Check with the PA staff, then update the sheet.`,
   }
   if (p.paSubmitted && !p.paApproved && age > s.paPendingDays) return {
-    code: 'PA_PENDING_LONG', severity: 'info', template: null, reason: `PA form submitted, not approved after ${age} days. Check with Michelle.`,
+    code: 'PA_PENDING_LONG', severity: 'info', template: null, reason: `PA form submitted, not approved ${age} days after signing up. Check with the PA staff.`,
   }
   return null
 }
@@ -112,7 +115,7 @@ export function sheetCellLink(sheetUrl: string, row: number, col: number | undef
 /** Where they are in the journey, from the sheet's tracking columns. */
 export const STATUS_LABEL: Record<string, string> = {
   new: 'New sign-up',
-  contacted: 'Contacted, not yet in a Telegram group',
+  contacted: 'Contacted',
   in_telegram: 'Added to the ad-hoc Telegram group',
   grl_interested: 'Interested in GRL',
   pa_form_submitted: 'PA form submitted, awaiting approval',

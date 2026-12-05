@@ -10,12 +10,12 @@ import type { Settings } from './settings'
 export type Cache = {
   parser: number               // bump PARSER_VERSION to re-read every file after a parsing fix
   syncedAt: string | null
-  sheet: { rows: FormRow[]; colOf: Record<string, number>; skipped: number } | null
+  sheet: { rows: FormRow[]; colOf: Record<string, number>; skipped: number; tab: string } | null
   minutes: Record<string, { modified: string; name: string; meeting: ParsedMeeting | null; note?: string }>
   decks: Record<string, { modified: string; name: string; slides: Slide[]; note?: string }>
   errors: { sheet?: string; minutes?: string; events?: string }
 }
-const PARSER_VERSION = 3
+const PARSER_VERSION = 4
 export const EMPTY_CACHE: Cache = { parser: PARSER_VERSION, syncedAt: null, sheet: null, minutes: {}, decks: {}, errors: {} }
 
 // Session storage: survives page changes and reloads, but is gone when the browser closes,
@@ -30,7 +30,8 @@ export function loadCache(): Cache {
 }
 /** False when the browser has no room; the data still works until the tab is closed. */
 export function saveCache(c: Cache): boolean {
-  try { sessionStorage.setItem(KEY, JSON.stringify(c)); return true } catch { return false }
+  try { sessionStorage.setItem(KEY, JSON.stringify(c)); return true }
+  catch { try { sessionStorage.removeItem(KEY) } catch { /* ignore */ } return false } // never reload an older copy
 }
 export const clearCache = () => { try { sessionStorage.removeItem(KEY); sessionStorage.removeItem('plyn-google-token') } catch { /* ignore */ } }
 
@@ -60,14 +61,17 @@ export async function syncAll(s: Settings, prev: Cache, progress: (msg: string) 
       const sheets = await readTables(await fetchSheet(s.google.sheetUrl, token))
       const tab = sheets.find(t => /form responses/i.test(t.name)) ?? sheets.find(t => t.table.some(r => r.some(c => /^timestamp/i.test(String(c))))) ?? sheets[0]
       const r = parseFormRows(tab.table)
-      next.sheet = { rows: r.rows, colOf: r.colOf, skipped: r.skipped }
+      next.sheet = { rows: r.rows, colOf: r.colOf, skipped: r.skipped, tab: tab.name }
     } catch (e: any) { next.errors.sheet = e.message }
     publish()
   }
 
   if (s.google.folderUrl) {
     try {
-      const files = (await listFolder(s.google.folderUrl, token)).filter(isMinutesFile)
+      // Minutes directly in the folder, or one level down in subfolders.
+      const top = await listFolder(s.google.folderUrl, token)
+      const files = top.filter(isMinutesFile)
+      for (const sub of top.filter(f => f.mimeType === MIME.folder)) files.push(...(await listFolder(sub.id, token)).filter(isMinutesFile))
       const minutes: Cache['minutes'] = {}
       for (const [i, f] of files.entries()) {
         const old = prev.minutes[f.id]
@@ -76,12 +80,17 @@ export async function syncAll(s: Settings, prev: Cache, progress: (msg: string) 
         try {
           const file = await downloadFile(f, token)
           const p = parseMinutesText(await extractText(file), file.name)
+          // No date or no attendance list: don't use it (an empty list would mark everyone absent).
+          const note = !p.date ? 'No meeting date found in the file or its name.'
+            : !p.lines.length ? 'No PRESENT / ABSENT WITH APOLOGIES list found in the file.' : undefined
           minutes[f.id] = {
-            modified: f.modifiedTime ?? '', name: f.name,
-            meeting: p.date ? { fileId: f.id, file: f.name, date: p.date, ordinal: p.ordinal, lines: p.lines, staff: p.staff, warnings: p.warnings } : null,
-            note: p.date ? undefined : 'No meeting date found in the file or its name.',
+            modified: f.modifiedTime ?? '', name: f.name, note,
+            meeting: note ? null : { fileId: f.id, file: f.name, date: p.date!, ordinal: p.ordinal, lines: p.lines, staff: p.staff, warnings: p.warnings },
           }
-        } catch (e: any) { minutes[f.id] = { modified: '', name: f.name, meeting: null, note: e.message } }
+        } catch (e: any) {
+          // Keep the last good copy if a changed file can't be read this time; retry next sync.
+          minutes[f.id] = { modified: '', name: f.name, meeting: old?.meeting ?? null, note: `Couldn't read it this time: ${e.message}` }
+        }
       }
       next.minutes = minutes
     } catch (e: any) { next.errors.minutes = e.message }
@@ -103,7 +112,7 @@ export async function syncAll(s: Settings, prev: Cache, progress: (msg: string) 
         try {
           const buf = f.mimeType === MIME.gslides ? await exportPptx(f, token) : await (await downloadFile(f, token)).arrayBuffer()
           decks[f.id] = { modified: f.modifiedTime ?? '', name: f.name.replace(/\.pptx$/i, ''), slides: await pptxSlides(buf) }
-        } catch (e: any) { decks[f.id] = { modified: '', name: f.name, slides: [], note: e.message } }
+        } catch (e: any) { decks[f.id] = { modified: '', name: f.name, slides: old?.slides ?? [], note: `Couldn't read it this time: ${e.message}` } }
       }
       next.decks = decks
     } catch (e: any) { next.errors.events = e.message }

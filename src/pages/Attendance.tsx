@@ -18,8 +18,8 @@ export default function Attendance() {
         <button className="btn" disabled={!cache.syncedAt} onClick={report}>Download report (.xlsx)</button>
       </div>
       <div className="tabs" role="tablist">
-        <button className={tab === 'meetings' ? 'on' : ''} onClick={() => setTab('meetings')}>Meeting attendance</button>
-        <button className={tab === 'events' ? 'on' : ''} onClick={() => setTab('events')}>Event participation</button>
+        <button role="tab" aria-selected={tab === 'meetings'} className={tab === 'meetings' ? 'on' : ''} onClick={() => setTab('meetings')}>Meeting attendance</button>
+        <button role="tab" aria-selected={tab === 'events'} className={tab === 'events' ? 'on' : ''} onClick={() => setTab('events')}>Event participation</button>
       </div>
       {tab === 'meetings' ? <Meetings /> : <Events />}
     </>
@@ -35,24 +35,31 @@ function Meetings() {
 
   const summary = (p: PersonLite) => {
     const rows = (ctx.rowsByPerson.get(p.id) ?? []).filter(r => r.status !== 'not_expected')
-    const A = rows.filter(r => r.status === 'present').length
+    let A = rows.filter(r => r.status === 'present').length, H = rows.length
     const cat = roleCat(p.role_title)
     let left = '', status = ''
     if ((cat === 'grl' || cat === 'kob') && isActive(p, ctx.today)) {
+      // Same numbers as the status: meetings as GRL/KOB only (earlier Observer meetings don't count here).
       const g = grlStats(p, term, ctx)
+      A = g.A; H = g.H
       left = g.closed ? '' : String(Math.max(0, g.missesLeft))
       status = GRL_LABEL[g.status]
     } else if (cat === 'observer' && isActive(p, ctx.today)) {
       const o = observerStats(p, ctx)
-      left = o.needed ? `${o.needed} more needed` : ''
-      status = OBS_LABEL[o.status]
+      status = `${OBS_LABEL[o.status]} (${o.attended} of ${s.observerRequired} Observer meetings)`
     }
-    return { A, H: rows.length, rate: rows.length ? Math.round((A / rows.length) * 100) + '%' : '', left, status }
+    return { A, H, rate: H ? Math.round((A / H) * 100) + '%' : '', left, status }
   }
 
   return (
     <>
-      {rosterWarnings.map(w => <div key={w} className="banner small">{w}</div>)}
+      {cache.errors.minutes && <div className="banner red small" role="alert">Couldn't read the minutes folder: {cache.errors.minutes}</div>}
+      {!!rosterWarnings.length && (
+        <details className="banner small" open={rosterWarnings.length <= 3}>
+          <summary>{rosterWarnings.length} thing(s) to check in the minutes</summary>
+          {rosterWarnings.map((w, i) => <div key={i}>{w}</div>)}
+        </details>
+      )}
       <MonthList />
       <p className="small muted">
         Whole {s.termName} ({fmt(s.termStart)} to {fmt(s.termEnd)}), from the names in the minutes. "Attended" counts meetings held from the term start
@@ -152,14 +159,16 @@ function Events() {
     .sort((a, b) => b.hits.filter(Boolean).length - a.hits.filter(Boolean).length || a.name.localeCompare(b.name))
   const notes = Object.values(cache.decks).filter(d => d.note)
 
-  if (!Object.keys(cache.decks).length) return <div className="card muted">{cache.syncedAt ? 'No slide decks found in the meeting slides folder.' : 'Sync from Home to read the meeting slides.'}</div>
+  if (cache.errors.events && !Object.keys(cache.decks).length) return <div className="banner red small" role="alert">Couldn't read the meeting slides folder: {cache.errors.events}</div>
+  if (!Object.keys(cache.decks).length) return <div className="card muted">{cache.syncedAt ? 'No slide decks (Google Slides or .pptx) found in the meeting slides folder.' : 'Sync from Home to read the meeting slides.'}</div>
   return (
     <>
       <p className="small muted">
         Events are the project slides in the monthly meeting decks (the "Our Projects" chapter). The slide title is the event; the names box on the slide
-        (e.g. "Shaun, Pei Yun, Glenda &amp; Chen Xi") lists the people in charge. A project shown in several months' decks counts once.
+        (e.g. "Priscilla, Kai Wen &amp; Marcus") lists the people in charge. A project shown in several months' decks counts once.
       </p>
-      {notes.map(d => <div key={d.name} className="banner small">{d.name}: {d.note}</div>)}
+      {cache.errors.events && <div className="banner red small" role="alert">Couldn't finish reading the slides folder: {cache.errors.events}</div>}
+      {notes.map((d, i) => <div key={i} className="banner small">{d.name}: {d.note}</div>)}
       {!events.length ? <div className="card muted">No project slides found. The app looks for slides under a "Chapter …: Our Projects" heading.</div> : (
         <div className="card flush scroll">
           <table className="heat">

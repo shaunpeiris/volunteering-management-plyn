@@ -8,7 +8,7 @@ export const TEMPLATES: Record<string, { name: string; text: string }> = {
   },
   welcome_grl: {
     name: 'Welcome: GRL-interested',
-    text: "Hello {first_name}! I'm {sender_name} from PLYN's Volunteer Management Team. Thanks for signing up, and for your interest in organising and planning community events with us! Here's how it works: (1) fill in the PA Volunteer Registration form ({pa_form_link}) and email it to Michelle (Michelle_TAY@pa.gov.sg). (2) Once PA approves it, you'll join us as an Observer, starting with a short Observers Brief before our monthly meeting. (3) Within 6 months, Observers attend 3 monthly meetings. (4) Then we'll have a casual coffee chat before you become a Grassroots Leader! Meanwhile, do join our Telegram for events: {telegram_channel} and {telegram_group}. Happy to answer any questions!",
+    text: "Hello {first_name}! I'm {sender_name} from PLYN's Volunteer Management Team. Thanks for signing up, and for your interest in organising and planning community events with us! Here's how it works: (1) fill in the PA Volunteer Registration form ({pa_form_link}) and email it to {pa_contact}. (2) Once PA approves it, you'll join us as an Observer, starting with a short Observers Brief before our monthly meeting. (3) Within 6 months, Observers attend 3 monthly meetings. (4) Then we'll have a casual coffee chat before you become a Grassroots Leader! Meanwhile, do join our Telegram for events: {telegram_channel} and {telegram_group}. Happy to answer any questions!",
   },
   grl_followup: {
     name: 'GRL-interest follow-up',
@@ -69,6 +69,7 @@ export const telegramLink = (phone: string | null) => {
 }
 
 export const MISSING_HINT: Record<string, string> = {
+  pa_contact: 'Set "pa contact" (the PA staff\'s name and email) in Settings → Message templates → Links first.',
   next_meeting_date: 'Set the next meeting date in Settings first.',
   next_brief_date: 'Set the next Observers Brief date in Settings first.',
   window_end_date: 'They haven\'t been listed as an Observer in any minutes yet.',

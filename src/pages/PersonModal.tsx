@@ -48,9 +48,9 @@ export default function PersonModal({ ref_, onClose }: { ref_: PersonRef; onClos
             })()}
             {cat === 'observer' && (() => {
               const o = observerStats(p, ctx)
-              return <div className="small">Observer: <b>{OBS_LABEL[o.status]}</b> · {o.attended} of {s.observerRequired} meetings{o.start ? ` · 6-month window ${fmt(o.start)} to ${fmt(o.end)} (from their first meeting as Observer)` : ''}</div>
+              return <div className="small">Observer: <b>{OBS_LABEL[o.status]}</b> · {o.attended} of {s.observerRequired} meetings{o.start ? ` · ${s.observerWindowMonths}-month window ${fmt(o.start)} to ${fmt(o.end)} (from their first meeting as Observer)` : ''}</div>
             })()}
-            <table style={{ marginTop: 10 }}>
+            <div className="scroll"><table style={{ marginTop: 10 }}>
               <thead><tr><th>Meeting</th><th>Attendance</th><th>Role</th></tr></thead>
               <tbody>
                 {[...rows].reverse().map(r => (
@@ -61,7 +61,7 @@ export default function PersonModal({ ref_, onClose }: { ref_: PersonRef; onClos
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </>
         )}
       </section>

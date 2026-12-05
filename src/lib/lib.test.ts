@@ -73,6 +73,10 @@ describe('minutes parser', () => {
     const p = parseMinutesText('HELD ON THURSDAY, 5 NOVEMBER 2026\nPRESENT\nMs A Tan Advisor\nMr B Lim Member\nMs C Ng Vice-Chairman (Events)\nPage 1 of 2\nMs D Ho\nKai Wen Member\nRemarks Presenter')
     expect(p.lines.map(l => [l.name, l.role])).toEqual([['A Tan Advisor', 'Unknown'], ['B Lim', 'Member'], ['C Ng', 'Vice-Chairman'], ['D Ho Kai Wen', 'Member']])
   })
+  it('handles heading variants: "1. COMMENCEMENT", singular APOLOGY, heading in the same row as a name', () => {
+    const p = parseMinutesText('HELD ON THURSDAY, 5 NOVEMBER 2026\nPRESENT\tMs A Tan\tChairman\nABSENT WITH APOLOGY\nMr B Lim Member\n1. COMMENCEMENT OF MEETING\nProposer: Mr C Ng Member')
+    expect(p.lines.map(l => [l.name, l.section])).toEqual([['A Tan', 'present'], ['B Lim', 'apologies']])
+  })
   it('reads full or short month names only', () => {
     expect(parseMinutesText('HELD ON THURSDAY, 5 SEPT 2026').date).toBe('2026-09-05')
     expect(parseMinutesText('', '10 Decisions 2026.docx').date).toBeNull()
@@ -159,10 +163,18 @@ describe('roster from minutes', () => {
     expect(r.people).toHaveLength(3)
     expect(byName('Goh Kai Wen').role_title).toBe('Auditor')
   })
-  it('expected from first to last listing; later = no longer listed', () => {
+  it('not listed after their last appearance = absent, until missing from 3 minutes in a row', () => {
     const old = byName('Old Member')
-    expect(old.roster_left_on).toBe('2026-11-05')
-    expect(r.attendance.filter(a => a.person_id === old.id)).toHaveLength(1)
+    expect(old.roster_left_on).toBeNull() // only 2 meetings since
+    expect(r.attendance.filter(a => a.person_id === old.id).map(a => a.status)).toEqual(['present', 'absent', 'absent'])
+    const gone = buildRoster([
+      meeting('2026-10-01', [line('Old Member', 'Member')]), meeting('2026-11-05', [line('Teo Yixin', 'Member')]),
+      meeting('2026-12-03', [line('Teo Yixin', 'Member')]), meeting('2027-01-07', [line('Teo Yixin', 'Member')]),
+    ])
+    const p = gone.people.find(x => x.full_name === 'Old Member')!
+    expect(p.roster_left_on).toBe('2026-11-05')
+    const ctx = buildCtx({ settings: S, people: gone.people, meetings: gone.meetings, attendance: gone.attendance }, '2027-01-10')
+    expect(computeFlags(ctx).find(f => f.personId === p.id)?.code).toBe('NOT_LISTED')
   })
   it('warns when the exact same name is listed twice in one meeting, counts Present', () => {
     expect(r.warnings).toHaveLength(1)
@@ -221,6 +233,20 @@ describe('event participation', () => {
   it('flags names that fit more than one person instead of guessing', () => {
     expect(projects[0].unmatched).toEqual(['Jia En (more than one person)'])
   })
+  it('handles a two-line chapter heading, a labelled names box, and a title + names in one box', () => {
+    const d: Deck = { name: 'Jan', slides: [
+      { blocks: [b(['CHAPTER 05', 'OUR PROJECTS'], 4000)] },
+      { blocks: [b(['PULSE', 'ICs: Priscilla & Marcus'], 6000), b(['Date: 16 January 2027'])] },
+    ] }
+    const [p] = projectsFrom([d], people)
+    expect(p).toMatchObject({ name: 'PULSE', date: '2027-01-16' })
+    expect([...p.people.keys()].sort()).toEqual(['j', 'p'])
+  })
+  it('matches committee members first, sign-ups only as a fallback', () => {
+    const d: Deck = { name: 'Feb', slides: [{ blocks: [b(['CHAPTER 05: OUR PROJECTS']), b(['Games Day'], 6000), b(['Kai Wen, Wei Jie'])] }] }
+    const [p] = projectsFrom([d], people, [{ id: 'x', name: 'Ang Kai Wen' }, { id: 'y', name: 'Tan Wei Jie' }])
+    expect([...p.people.keys()].sort()).toEqual(['s', 'y'])
+  })
   it('reads event dates', () => {
     expect(eventDate('Drone Workshop', ['Date: Saturday, 31 October 2026'])).toBe('2026-10-31')
     expect(eventDate('PULSE 16/01/2027', [])).toBe('2027-01-16')
@@ -230,12 +256,14 @@ describe('event participation', () => {
     const sp = (text: string, extra = '') => `<p:sp>${extra}<p:txBody><a:p><a:r><a:rPr sz="2400"/><a:t>${text}</a:t></a:r></a:p></p:txBody></p:sp>`
     const slide = (body: string) => strToU8(`<p:sld><p:cSld><p:spTree>${body}</p:spTree></p:cSld></p:sld>`)
     const zip = zipSync({
+      'ppt/slides/slide3.xml': slide(`<p:sp><p:txBody><a:p><a:r><a:t>Drone Discovery</a:t></a:r><a:br><a:rPr lang="en"/></a:br><a:r><a:t>Workshop</a:t></a:r></a:p></p:txBody></p:sp>`),
       'ppt/slides/slide2.xml': slide(sp('Second')),
       'ppt/slides/slide1.xml': slide(sp('PULSE', '<p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>') + sp('Fun &amp; games')),
     })
     const slides = await pptxSlides(zip.buffer as ArrayBuffer)
     expect(slides[0].blocks).toEqual([{ lines: ['PULSE'], size: 2400, title: true }, { lines: ['Fun & games'], size: 2400, title: false }])
     expect(slides[1].blocks[0].lines).toEqual(['Second'])
+    expect(slides[2].blocks[0].lines).toEqual(['Drone Discovery Workshop']) // soft line break with run properties
   })
 })
 

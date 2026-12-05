@@ -38,7 +38,8 @@ export function monthState(month: string, held: Set<string>, s: Settings, today:
   if (isNoMeetingMonth(month, s)) return 'none'
   if (s.meetingExpected.includes(key)) return 'pending'
   if (today > addDays(addMonths(key + '-01', 1), 6)) return 'none_auto' // after the 7th of next month
-  return key < ym(today) ? 'pending' : 'planned'
+  if (key < ym(today)) return 'pending'
+  return key === ym(today) && today > approxMeeting(month, s) ? 'pending' : 'planned'
 }
 
 /** Approximate meeting date in a month: the scheduled date if set, else the first Thursday. */
@@ -106,7 +107,9 @@ export function grlStats(p: PersonLite, ty: Range, ctx: Ctx): GrlStats {
   const A = rows.filter(r => r.status === 'present').length
   const closed = ctx.today > ty.end
   const stillExpected = isGrlOrKob(p.role_title) && isActive(p, ctx.today)
-  const P = closed || !stillExpected ? H : H + plannedMeetings(ctx.today, ty.start, ty.end, ctx.held, ctx.s)
+  // Still-expected meetings count from when this person started as GRL/KOB, not from the term start.
+  const from = rows[0]?.date ?? p.roster_joined_on ?? ty.start
+  const P = closed || !stillExpected ? H : H + plannedMeetings(ctx.today, from > ty.start ? from : ty.start, ty.end, ctx.held, ctx.s)
   const required = Math.ceil(ctx.s.threshold * P - 1e-9)
   const allowed = P - required
   const M = H - A
@@ -141,7 +144,7 @@ export function observerStats(p: PersonLite, ctx: Ctx): ObsStats {
 // ── Attendance flags ──────────────────────────────────────────────
 export type Severity = 'info' | 'warn' | 'critical'
 export type Flag = { personId: string; code: string; severity: Severity; reason: string; template: string | null; positive?: boolean }
-export const LOW_ATTENDANCE = ['GRL_WATCH', 'GRL_AT_LIMIT', 'GRL_NOT_MET', 'CONSECUTIVE_MISSES', 'NEVER_ATTENDED', 'OBS_BEHIND', 'OBS_CANT_FINISH', 'OBS_WINDOW_EXPIRED']
+export const LOW_ATTENDANCE = ['GRL_WATCH', 'GRL_AT_LIMIT', 'GRL_NOT_MET', 'CONSECUTIVE_MISSES', 'NEVER_ATTENDED', 'NOT_LISTED', 'OBS_BEHIND', 'OBS_CANT_FINISH', 'OBS_WINDOW_EXPIRED']
 const SEV_ORDER: Record<Severity, number> = { critical: 0, warn: 1, info: 2 }
 
 export function computeFlags(ctx: Ctx): Flag[] {
@@ -151,8 +154,14 @@ export function computeFlags(ctx: Ctx): Flag[] {
   for (const p of ctx.people) {
     const rows = ctx.rowsByPerson.get(p.id) ?? []
     const cat: RoleCat = roleCat(p.role_title)
-    if (!isActive(p, ctx.today)) continue
     const push = (f: Omit<Flag, 'personId'>) => out.push({ personId: p.id, ...f })
+    if (!isActive(p, ctx.today)) {
+      // Dropped out of the minutes recently: ask whether they've left, rather than silently hiding them.
+      const recent = ctx.meetings.slice(-(ctx.s.consecutiveMisses + 3)).map(m => m.date)
+      if (p.roster_left_on && recent.includes(p.roster_left_on) && ['grl', 'kob', 'observer'].includes(cat))
+        push({ code: 'NOT_LISTED', severity: 'warn', template: 'reengage', reason: `Not in the last ${ctx.s.consecutiveMisses}+ minutes at all (last listed ${fmt(rows.at(-1)?.date)}). Check whether they've left.` })
+      continue
+    }
 
     if (cat === 'grl' || cat === 'kob') {
       const g = grlStats(p, term, ctx)
@@ -191,7 +200,7 @@ export function computeFlags(ctx: Ctx): Flag[] {
 
 // ── Labels ────────────────────────────────────────────────────────
 export const GRL_LABEL: Record<GrlStatus, string> = {
-  on_track: 'On track', watch: 'Needs a nudge', at_limit: 'At limit', not_met: 'Below 50%', met: 'Met', 'n/a': 'No meetings yet',
+  on_track: 'On track', watch: 'Needs a nudge', at_limit: 'At the limit', not_met: 'Below the minimum', met: 'Met', 'n/a': 'No meetings yet',
 }
 export const OBS_LABEL: Record<ObsStatus, string> = {
   on_track: 'On track', behind: 'Behind', cant_finish: "Can't finish", expired: 'Window ended', complete: 'Complete', no_start: 'Not started',

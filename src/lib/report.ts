@@ -29,13 +29,14 @@ export async function downloadReport(d: { ctx: Ctx; members: Member[]; signups: 
     ['Name', 'Role', 'Still listed', ...meetings.map(m => m.date), 'Attended', 'Meetings held (while listed)', 'Rate', 'Misses left this term', 'Status'],
     ...[...d.members].sort((a, b) => a.full_name.localeCompare(b.full_name)).map(p => {
       const rows = (d.ctx.rowsByPerson.get(p.id) ?? []).filter(r => r.status !== 'not_expected')
-      const A = rows.filter(r => r.status === 'present').length
       const cat = roleCat(p.role_title), active = isActive(p, d.ctx.today)
       const g = (cat === 'grl' || cat === 'kob') && active ? grlStats(p, termRange(s), d.ctx) : null
+      // GRLs/KOBs: same numbers as their status (meetings as GRL/KOB only).
+      const A = g ? g.A : rows.filter(r => r.status === 'present').length, H = g ? g.H : rows.length
       const status = g ? GRL_LABEL[g.status] : cat === 'observer' && active ? OBS_LABEL[observerStats(p, d.ctx).status] : ''
       return [p.full_name, p.role_title ?? '', active ? 'Yes' : 'No',
         ...meetings.map(m => SYMBOL[(d.ctx.rowsByPerson.get(p.id) ?? []).find(r => r.meeting_id === m.id)?.status ?? 'not_expected']),
-        A, rows.length, rows.length ? `${Math.round((A / rows.length) * 100)}%` : '', g && !g.closed ? Math.max(0, g.missesLeft) : '', status]
+        A, H, H ? `${Math.round((A / H) * 100)}%` : '', g && !g.closed ? Math.max(0, g.missesLeft) : '', status]
     }),
   ])
 

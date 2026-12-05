@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { version } from '../package.json'
 import { today } from './lib/dates'
 import { projectsFrom, type Project } from './lib/events'
-import { hasGoogleToken } from './lib/google'
+import { hasGoogleToken, loadGoogle } from './lib/google'
 import { buildRoster, type Member } from './lib/members'
 import { downloadReport } from './lib/report'
 import { buildCtx, computeFlags, type Ctx, type Flag } from './lib/rules'
@@ -87,19 +87,21 @@ export default function App() {
     setSyncing('')
   }, [s, cache, toast])
 
-  // Already signed in to Google this session: refresh quietly on open.
-  useEffect(() => { if (s.name && hasGoogleToken()) sync() }, []) // eslint-disable-line
+  // Already signed in to Google this session: refresh quietly on open. Load Google sign-in early so its popup isn't blocked.
+  useEffect(() => {
+    loadGoogle().catch(() => undefined)
+    if (s.name && hasGoogleToken()) sync()
+  }, []) // eslint-disable-line
 
   const derived = useMemo(() => {
     const t = today()
-    const roster = buildRoster(meetingsFrom(cache, s))
+    const roster = buildRoster(meetingsFrom(cache, s), s.consecutiveMisses)
     const ctx = buildCtx({ settings: s, people: roster.people, meetings: roster.meetings, attendance: roster.attendance }, t)
     const signups = buildSignups(cache.sheet?.rows ?? [], s, t, roster.people)
-    // People who can be named on project slides: everyone in the minutes, plus sign-ups not in the minutes.
-    const events = projectsFrom(decksFrom(cache), [
-      ...roster.people.map(p => ({ id: p.id, name: p.full_name, nick: p.nick })),
-      ...signups.filter(x => !x.memberId).map(x => ({ id: `signup:${x.key}`, name: x.name })),
-    ])
+    // Names on project slides: matched to people in the minutes first, then to this term's sign-ups.
+    const events = projectsFrom(decksFrom(cache),
+      roster.people.map(p => ({ id: p.id, name: p.full_name, nick: p.nick })),
+      signups.filter(x => !x.memberId && x.signedUp >= s.termStart).map(x => ({ id: `signup:${x.key}`, name: x.name })))
     const byId = new Map(roster.people.map(p => [p.id, p]))
     return { ctx, members: roster.people, rosterWarnings: roster.warnings, flags: computeFlags(ctx), signups, events, byId }
   }, [cache, s])
@@ -121,12 +123,12 @@ export default function App() {
       <div className="app">
         <nav className="sidebar" aria-label="Main">
           <div className="brand">PLYN <span>VM</span> Hub</div>
-          {PAGES.map(p => <a key={p.id} href={`#/${p.id}`} className={p === current ? 'on' : ''}><Icon name={p.id} />{p.label}</a>)}
+          {PAGES.map(p => <a key={p.id} href={`#/${p.id}`} className={p === current ? 'on' : ''} aria-current={p === current ? 'page' : undefined}><Icon name={p.id} />{p.label}</a>)}
           <div className="who">{s.name}<br />Version {APP_VERSION}</div>
         </nav>
         <main className="main">{current.el()}</main>
         <nav className="bottomnav" aria-label="Main">
-          {PAGES.map(p => <a key={p.id} href={`#/${p.id}`} className={p === current ? 'on' : ''}><Icon name={p.id} />{p.label}</a>)}
+          {PAGES.map(p => <a key={p.id} href={`#/${p.id}`} className={p === current ? 'on' : ''} aria-current={p === current ? 'page' : undefined}><Icon name={p.id} />{p.label}</a>)}
         </nav>
       </div>
       {person && <PersonModal ref_={person} onClose={() => setPerson(null)} />}

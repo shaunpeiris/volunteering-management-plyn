@@ -5,12 +5,21 @@ The version is shown in the app's sidebar and in Settings.
 
 ## 2.1.0 (5 Dec 2026)
 - **Attendance counts the whole term** (Year 1 and Year 2 together) against the meetings held from the term start until today, with no-meeting months left out. The year switch is gone.
-- **Events are the project slides** in the monthly meeting decks ("Our Projects" chapter): the slide title is the event (e.g. "Drone Discovery Workshop") and the names box lists the people in charge. Names that fit more than one person (e.g. "Ryan") are listed instead of guessed.
+- **Events are the project slides** in the monthly meeting decks ("Our Projects" chapter): the slide title is the event (e.g. "Drone Discovery Workshop") and the names box lists the people in charge. Names that fit more than one person (e.g. two people called "Jia En") are listed instead of guessed.
 - **Sync shows each part as soon as it's ready** (responses, then minutes, then slides).
 - **Meetings by month** is now a clear list with buttons ("No meeting", "There was a meeting", "Undo").
 - Clearer wording: each Home card explains itself; progress labels like "Added to the ad-hoc Telegram group" and "PA form submitted, awaiting approval".
 - Message buttons: sign-ups link to minutes names again when most of the name matches, and the app shows which sign-up a phone number came from. People with no phone number say so.
 - The Excel report follows the same changes (whole-term attendance, events with people in charge).
+- Full-check fixes before release:
+  - People who stop appearing in the minutes count as absent, and after 3 missing minutes are flagged "check whether they've left" instead of quietly disappearing.
+  - A minutes file with no attendance list is skipped (and listed) instead of marking everyone absent.
+  - The attendance and events tables scroll sideways on phones again.
+  - Slides: line breaks inside titles, two-line chapter headings, "ICs: …" names boxes and title-plus-names boxes are read correctly. Committee members are matched before old sign-ups.
+  - Someone signing up again this term starts fresh (an old "No reply" no longer hides them).
+  - The PA staff contact is now set in Settings instead of being in the public code.
+  - Minutes parser: "1. COMMENCEMENT", "ABSENT WITH APOLOGY" and headings on the same row as a name.
+  - Smaller: no-phone note in the sign-up list, numbers in the table match each status, errors shown on empty pages, Esc closes windows, bigger tap targets, the current month shows "waiting for minutes" after its meeting date.
 
 ## 2.0.1 (5 Dec 2026)
 - Home header shows one total for the whole term (Year 1 and Year 2 together), e.g. "10 of ~21 meetings held", and says "not synced yet" instead of 0 before the first sync.

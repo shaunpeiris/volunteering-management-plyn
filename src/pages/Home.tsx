@@ -8,10 +8,10 @@ import { RoleBadge, SevDot } from '../ui'
 
 const KPIS: { key: string; label: string; hint: string; codes: string[]; list: 'signups' | 'followups' }[] = [
   { key: 'new', label: 'Not contacted', hint: 'Signed up this term, and nobody has contacted them yet (the sheet\'s "Contacted?" column is empty).', codes: ['NEW_UNCONTACTED'], list: 'signups' },
-  { key: 'grl', label: 'Want GRL, no PA form yet', hint: 'Want to be a GRL and were contacted, but haven\'t submitted the PA Volunteer Registration form after 3 weeks.', codes: ['GRL_INTEREST_UNACTIONED'], list: 'signups' },
-  { key: 'pa', label: 'Awaiting PA approval', hint: 'Attended the volunteer brief or submitted the PA form, but PA approval isn\'t marked in the sheet. Check with Michelle.', codes: ['BRIEF_NO_PA', 'PA_PENDING_LONG'], list: 'signups' },
-  { key: 'low', label: 'Low attendance', hint: 'GRLs/KOBs close to or below 50% of meetings this term, or who missed several in a row; Observers falling behind on their 3 meetings.', codes: LOW_ATTENDANCE, list: 'followups' },
-  { key: 'coffee', label: 'Ready for coffee chat', hint: 'Observers who have attended their 3 meetings. Next step: a coffee chat with the VM team/KOBs before they become a GRL.', codes: ['OBS_READY_COFFEE'], list: 'followups' },
+  { key: 'grl', label: 'Want GRL, no PA form yet', hint: 'Want to be a GRL and were contacted, but haven\'t submitted the PA Volunteer Registration form a few weeks later.', codes: ['GRL_INTEREST_UNACTIONED'], list: 'signups' },
+  { key: 'pa', label: 'Awaiting PA approval', hint: 'Attended the volunteer brief or submitted the PA form, but PA approval isn\'t marked in the sheet. Check with the PA staff.', codes: ['BRIEF_NO_PA', 'PA_PENDING_LONG'], list: 'signups' },
+  { key: 'low', label: 'Low attendance', hint: 'GRLs/KOBs close to or below the minimum share of meetings this term, missing several in a row, or no longer in the minutes; Observers falling behind.', codes: LOW_ATTENDANCE, list: 'followups' },
+  { key: 'coffee', label: 'Ready for coffee chat', hint: 'Observers who have attended their required meetings. Next step: a coffee chat with the VM team/KOBs before they become a GRL.', codes: ['OBS_READY_COFFEE'], list: 'followups' },
 ]
 
 export default function Home() {
@@ -28,7 +28,7 @@ export default function Home() {
     ? signups.filter(x => x.flag && k.codes.includes(x.flag.code)).length
     : flags.filter(f => k.codes.includes(f.code)).length
   const active = KPIS.find(k => k.key === kpi) ?? null
-  const unused = Object.values(cache.minutes).filter(f => !f.meeting)
+  const unused = Object.values(cache.minutes).filter(f => !f.meeting || f.note)
 
   return (
     <>
@@ -40,7 +40,7 @@ export default function Home() {
       <div className="card spread">
         <span className="small">
           {cache.syncedAt
-            ? <>Last synced {new Date(cache.syncedAt).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · {signups.length} sign-ups · {ctx.meetings.length} meetings · {events.length} events{syncing ? ' · still loading…' : ''}</>
+            ? <>Last synced {new Date(cache.syncedAt).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · {signups.length} sign-ups{cache.sheet ? ` (sheet tab "${cache.sheet.tab}")` : ''} · {ctx.meetings.length} meetings · {events.length} events{syncing ? ' · still loading…' : ''}</>
             : <>Not synced yet. Sync to read the volunteer responses, meeting minutes and event slides from Google Drive.</>}
         </span>
         <div className="row">
@@ -48,10 +48,10 @@ export default function Home() {
           <button className="btn" disabled={!cache.syncedAt} onClick={report}>Download report (.xlsx)</button>
         </div>
       </div>
-      {Object.entries(cache.errors).map(([k, e]) => <div key={k} className="banner red small"><b>{k === 'sheet' ? 'Volunteer responses' : k === 'minutes' ? 'Meeting minutes' : 'Event slides'}:</b> {e}</div>)}
+      {Object.entries(cache.errors).map(([k, e]) => <div key={k} className="banner red small" role="alert"><b>{k === 'sheet' ? 'Volunteer responses' : k === 'minutes' ? 'Meeting minutes' : 'Event slides'}:</b> {e}</div>)}
       {!!unused.length && (
-        <details className="banner small"><summary>{unused.length} minutes file(s) not used</summary>
-          {unused.map(f => <div key={f.name}>{f.name}: {f.note}</div>)}
+        <details className="banner small"><summary>{unused.length} minutes file(s) need a look</summary>
+          {unused.map((f, i) => <div key={i}>{f.name}: {f.note}</div>)}
         </details>
       )}
 
@@ -138,7 +138,7 @@ function SignupRow({ x, onOpen, onMessage }: { x: Signup; onOpen: () => void; on
           {x.flag && <div className="small">{x.flag.reason}</div>}
         </div>
         <div className="actions">
-          {x.phone && <button className="btn sm primary" onClick={onMessage}>Message</button>}
+          {x.phone ? <button className="btn sm primary" onClick={onMessage}>Message</button> : <span className="small muted">No phone in sheet</span>}
           {link && <a className="btn sm" href={link} target="_blank" rel="noreferrer">Update in sheet</a>}
         </div>
       </div>

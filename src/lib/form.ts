@@ -148,7 +148,7 @@ function cleanRow(get: Record<string, string>, remarks: string[], submittedAt: s
 
   let stage: Stage = 'new'
   if (contact) stage = 'contacted'
-  if (/add to ad hoc tele/i.test(get.contactedBy ?? '')) stage = 'in_telegram'
+  if (/\btele(gram)?\b|ad ?hoc (tele|group|gc)/i.test(get.contactedBy ?? '')) stage = 'in_telegram'
   if (paSubmitted) stage = 'pa_form_submitted'
   if (paApproved) stage = 'pa_approved'
 
