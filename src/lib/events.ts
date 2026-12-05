@@ -2,7 +2,7 @@
 // The slide title is the event name ("Drone Discovery Workshop"); the names box on the slide
 // ("Priscilla, Kai Wen, Marcus & Jia En") lists the people in charge.
 import { iso, monthIndex } from './dates'
-import { normalise, tokens } from './names'
+import { jaroWinkler, normalise, tokens } from './names'
 
 export type Block = { lines: string[]; size: number; title: boolean }   // one text box on a slide
 export type Slide = { blocks: Block[] }
@@ -22,7 +22,8 @@ const CHAPTER_RE = /^chapter\s*\d+\s*[:.\-–]?\s*(.*)$/i
 const DIVIDER_RE = /^(chapter\s*\d+\s*[:.\-–]?\s*)?(our|upcoming|on-?going|past|completed|current)?\s*projects?$/i
 // Titles of supporting slides inside a project section, not events themselves.
 const GENERIC_TITLE = /^(budget|statement of accounts?|details|workshop details|event details|overview|timeline|agenda|programme( outline)?|program( outline)?|thank you|q ?& ?a|recap|summary|photos?|sign ?ups? are full!?|we need volunteers.*)$/i
-const NAME_SEP = /\s*(?:,|&|\+|\/|\band\b)\s*/i
+// Also a full stop typed instead of a comma ("Hong Wen. Ryan"), but not an initial ("J. Tan").
+const NAME_SEP = /\s*(?:,|&|\+|\/|\band\b|(?<=[a-z]{2})\.(?=\s))\s*/i
 // Page numbers, including Google Slides' slide-number placeholder "‹#›".
 const PAGE_NO = /^(\d+|‹#›|<#>)$/
 
@@ -137,10 +138,15 @@ export function projectsFrom(decks: Deck[], people: Person[], fallback: Person[]
     .sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.name.localeCompare(b.name))
 }
 
-/** All words of the shorter name appear in the longer one ("Drone Workshop" / "Drone Workshop x CAAS"). */
-const wordsWithin = (a: string, b: string) => {
+/**
+ * Same event name written differently: all words of the shorter name appear in the longer one
+ * ("Drone Workshop" / "Drone Workshop x CAAS"), or a near-identical spelling ("HayDiaries" / "Hay Dairies").
+ */
+const similarName = (a: string, b: string) => {
   const [x, y] = [normalise(a).split(' '), normalise(b).split(' ')].sort((m, n) => m.length - n.length)
-  return x.every(w => y.includes(w))
+  if (x.every(w => y.includes(w))) return true
+  const [sa, sb] = [x.join(''), y.join('')]
+  return Math.min(sa.length, sb.length) >= 6 && jaroWinkler(sa, sb) >= 0.92
 }
 
 /**
@@ -153,14 +159,16 @@ function mergeRenamed(list: Project[]): Project[] {
     const twin = p.people.size ? out.find(o => {
       if (!o.people.size) return false
       const samePeople = p.people.size >= 2 && p.people.size === o.people.size && [...p.people.keys()].every(id => o.people.has(id))
-      const sameEvent = p.date && o.date ? o.date === p.date : wordsWithin(o.name, p.name) || samePeople
+      const sameEvent = p.date && o.date ? o.date === p.date : similarName(o.name, p.name) || samePeople
       if (!sameEvent) return false
       const shared = [...p.people.keys()].filter(id => o.people.has(id)).length
       return shared / Math.min(o.people.size, p.people.size) >= 0.5
     }) : undefined
     if (!twin) { out.push(p); continue }
-    // Keep the dated, fuller name as the main one.
-    if (!twin.date && p.date) { twin.aka.push(twin.name); twin.name = p.name; twin.date = p.date }
+    // Keep the fuller name ("Hay Dairies" over "HayDiaries", "Drone Workshop x CAAS" over "Drone Workshop") as the main one.
+    twin.date ??= p.date
+    const words = (n: string) => n.split(' ').length
+    if (words(p.name) > words(twin.name)) { twin.aka.push(twin.name); twin.name = p.name }
     else twin.aka.push(p.name)
     twin.aka.push(...p.aka)
     p.decks.forEach(d => { if (!twin.decks.includes(d)) twin.decks.push(d) })

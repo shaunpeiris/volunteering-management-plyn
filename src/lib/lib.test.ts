@@ -310,6 +310,16 @@ describe('event participation', () => {
     const ps = projectsFrom([nov, oct], people)
     expect(ps.map(p => [p.name, p.date, p.aka])).toEqual([['Drone Workshop', '2026-10-31', ['Fly']]])
   })
+  it('merges a near-identical spelling across decks and reads "Kai Wen. Marcus" as two names', () => {
+    const slide = (title: string, names: string, date = '') => ({ blocks: [b(['CHAPTER 05: OUR PROJECTS']), b([title], 6000), b([names]), ...(date ? [b([`Date: ${date}`])] : [])] })
+    const ps = projectsFrom([
+      { name: 'May', slides: [slide('HayDiaries', 'Kai Wen. Marcus, Priscilla, Teo Yixin', '30 May 2026')] },
+      { name: 'Jun', slides: [slide('Hay Dairies', 'Kai Wen. Marcus, Priscilla')] },
+    ], people)
+    expect(ps.map(p => [p.name, p.date, p.aka])).toEqual([['Hay Dairies', '2026-05-30', ['HayDiaries']]])
+    expect([...ps[0].people.keys()].sort()).toEqual(['j', 'p', 's', 't'])
+    expect(ps[0].unmatched).toEqual([])
+  })
   it('matches committee members first, sign-ups only as a fallback', () => {
     const d: Deck = { name: 'Feb', slides: [{ blocks: [b(['CHAPTER 05: OUR PROJECTS']), b(['Games Day'], 6000), b(['Kai Wen, Wei Jie'])] }] }
     const [p] = projectsFrom([d], people, [{ id: 'x', name: 'Ang Kai Wen' }, { id: 'y', name: 'Tan Wei Jie' }])
