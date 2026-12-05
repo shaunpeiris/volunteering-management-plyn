@@ -3,6 +3,9 @@
 Versions follow MAJOR.MINOR.PATCH: **major** = how the app works changes, **minor** = new features, **patch** = fixes and small tweaks.
 The version is shown in the app's sidebar and in Settings.
 
+## 2.0.1 (5 Dec 2026)
+- Home header shows one total for the whole term (Year 1 and Year 2 together), e.g. "10 of ~21 meetings held", and says "not synced yet" instead of 0 before the first sync.
+
 ## 2.0.0 (5 Dec 2026)
 The app is now a read-only dashboard over Google Drive. The sheet and Drive stay the source of truth; nothing is saved in the app.
 - **One sync** reads the volunteer response sheet, the meeting minutes folder and the event slides folder. Only new or changed files are re-read, and the results stay available when you switch pages.

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useApp } from '../App'
 import { fmt } from '../lib/dates'
 import { normalise } from '../lib/names'
-import { LOW_ATTENDANCE, plannedMeetings, termYears } from '../lib/rules'
+import { LOW_ATTENDANCE, plannedMeetings } from '../lib/rules'
 import { INTEREST_LABEL, sheetCellLink, STATUS_LABEL, wantsGrl, type Signup } from '../lib/signups'
 import { RoleBadge, SevDot } from '../ui'
 
@@ -19,10 +19,11 @@ export default function Home() {
   const [kpi, setKpi] = useState<string | null>(null)
   const hour = Number(new Date().toLocaleString('en-SG', { hour: 'numeric', hour12: false, timeZone: 'Asia/Singapore' }))
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
-  const years = termYears(s).filter(t => t.start <= ctx.today).map(t => {
-    const held = ctx.meetings.filter(m => m.date >= t.start && m.date <= t.end).length
-    return ctx.today > t.end ? `Year ${t.index}: ${held} meetings` : `Year ${t.index}: ${held} of ~${held + plannedMeetings(ctx.today, t.start, t.end, ctx.held, s)} meetings`
-  })
+  // Whole term (Year 1 + Year 2 together): meetings held so far, and the expected total.
+  const held = ctx.meetings.length
+  const expected = held + plannedMeetings(ctx.today, s.termStart, s.termEnd, ctx.held, s)
+  const termLine = !cache.syncedAt ? 'meetings: not synced yet'
+    : ctx.today > s.termEnd ? `${held} meetings held` : `${held} of ~${expected} meetings held`
   const count = (k: typeof KPIS[number]) => k.list === 'signups'
     ? signups.filter(x => x.flag && k.codes.includes(x.flag.code)).length
     : flags.filter(f => k.codes.includes(f.code)).length
@@ -33,7 +34,7 @@ export default function Home() {
     <>
       <div className="spread" style={{ marginBottom: 12 }}>
         <h1 style={{ margin: 0 }}>{greet}, {s.name.split(' ')[0]}</h1>
-        <span className="muted small">{s.termName} · {years.join(' · ')}</span>
+        <span className="muted small">{s.termName} · {termLine}</span>
       </div>
 
       <div className="card spread">
