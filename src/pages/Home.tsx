@@ -147,14 +147,34 @@ function SignupRow({ x, onOpen, onMessage }: { x: Signup; onOpen: () => void; on
   )
 }
 
+/** Two lists: attendance concerns, and good news that needs a next step (coffee chat, invite back). */
 function Followups({ codes }: { codes: string[] | null }) {
-  const { flags, member, signups, openPerson, message, cache } = useApp()
+  const { flags, cache } = useApp()
   const list = flags.filter(f => !codes || codes.includes(f.code))
+  const concerns = list.filter(f => !f.positive), next = list.filter(f => f.positive)
+  const synced = !!Object.keys(cache.minutes).length
+  return (
+    <>
+      {(!codes || concerns.length > 0) && (
+        <FlagList title="Attendance concerns" hint="GRLs/KOBs low on meetings this term or missing several in a row, and Observers falling behind."
+          list={concerns} empty={synced ? 'No attendance concerns.' : 'Sync to load the meeting minutes.'} />
+      )}
+      {(!codes || next.length > 0) && (
+        <FlagList title="Ready for the next step" hint="Good news: Observers who finished their meetings (time for a coffee chat) and Grassroots Members who are attending again."
+          list={next} empty={synced ? 'Nobody at this point right now.' : 'Sync to load the meeting minutes.'} />
+      )}
+    </>
+  )
+}
+
+function FlagList({ title, hint, list, empty }: { title: string; hint: string; list: ReturnType<typeof useApp>['flags']; empty: string }) {
+  const { member, signups, openPerson, message } = useApp()
   return (
     <section className="card">
-      <h2>Attendance follow-ups <span className="muted small">({list.length})</span></h2>
+      <h2 style={{ marginBottom: 4 }}>{title} <span className="muted small">({list.length})</span></h2>
+      <p className="small muted" style={{ marginTop: 0 }}>{hint}</p>
       <div className="list">
-        {!list.length && <div className="item muted small">{Object.keys(cache.minutes).length ? 'No attendance follow-ups.' : 'Sync to load the meeting minutes.'}</div>}
+        {!list.length && <div className="item muted small">{empty}</div>}
         {list.map(f => {
           const p = member(f.personId)
           if (!p) return null

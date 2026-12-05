@@ -3,6 +3,10 @@
 Versions follow MAJOR.MINOR.PATCH: **major** = how the app works changes, **minor** = new features, **patch** = fixes and small tweaks.
 The version is shown in the app's sidebar and in Settings.
 
+## 2.1.2 (5 Dec 2026)
+- Home splits attendance into **"Attendance concerns"** and **"Ready for the next step"** (Observers ready for a coffee chat, Grassroots Members attending again), so good news isn't mixed in with problems.
+- Clearer wording: "Completed the 3 Observer meetings (attended 4)" instead of "4 of 3".
+
 ## 2.1.1 (5 Dec 2026)
 - "No phone number in the response sheet" now sits under the person's details instead of next to the buttons.
 

@@ -53,7 +53,7 @@ export async function downloadReport(d: { ctx: Ctx; members: Member[]; signups: 
   add('Follow-ups', [
     ['Name', 'Type', 'Details'],
     ...d.signups.filter(x => x.flag).map(x => [x.name, 'Sign-up', x.flag!.reason]),
-    ...d.flags.map(f => [nameOf.get(f.personId) ?? f.personId, 'Attendance', f.reason]),
+    ...d.flags.map(f => [nameOf.get(f.personId) ?? f.personId, f.positive ? 'Ready for the next step' : 'Attendance concern', f.reason]),
   ])
 
   XLSX.writeFile(wb, `PLYN VM report ${d.ctx.today}.xlsx`)

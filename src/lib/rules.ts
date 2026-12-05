@@ -182,7 +182,7 @@ export function computeFlags(ctx: Ctx): Flag[] {
     if (cat === 'observer') {
       const o = observerStats(p, ctx)
       const win = o.end ? ` Window ends ${fmt(o.end)}.` : ''
-      if (o.status === 'complete') push({ code: 'OBS_READY_COFFEE', severity: 'info', positive: true, template: 'coffee_chat', reason: `Observer has attended ${o.attended} of ${ctx.s.observerRequired} meetings. Next step: a coffee chat with the VM team/KOBs before becoming a GRL.` })
+      if (o.status === 'complete') push({ code: 'OBS_READY_COFFEE', severity: 'info', positive: true, template: 'coffee_chat', reason: `Completed the ${ctx.s.observerRequired} Observer meetings (attended ${o.attended}). Next step: a coffee chat with the VM team/KOBs before becoming a GRL.` })
       else if (o.status === 'expired') push({ code: 'OBS_WINDOW_EXPIRED', severity: 'critical', template: 'observer_nudge', reason: `Observer window ended with ${o.attended}/${ctx.s.observerRequired} meetings.` })
       else if (o.status === 'cant_finish') push({ code: 'OBS_CANT_FINISH', severity: 'critical', template: 'observer_nudge', reason: `Can't reach ${ctx.s.observerRequired} in time: ${o.attended} attended, ${o.left} meeting(s) left.${win}` })
       else if (o.status === 'behind') push({ code: 'OBS_BEHIND', severity: 'warn', template: 'observer_nudge', reason: `Behind: ${o.attended}/${ctx.s.observerRequired} Observer meetings.${win}` })
@@ -190,12 +190,13 @@ export function computeFlags(ctx: Ctx): Flag[] {
 
     if (cat === 'grm') {
       const recent = rows.filter(r => lastMeetings.includes(r.meeting_id) && r.status === 'present').length
-      if (recent >= 2) push({ code: 'GRM_ACTIVE', severity: 'info', positive: true, template: null, reason: `Present at ${recent} of the last 4 meetings. Consider inviting back as GRL.` })
+      if (recent >= 2) push({ code: 'GRM_ACTIVE', severity: 'info', positive: true, template: null, reason: `Grassroots Member who came to ${recent} of the last 4 meetings. Consider inviting them back as a GRL.` })
     }
   }
-  // One flag per person (the most serious), so counts are people, not flags.
+  // One flag per person (the most serious), so counts are people, not flags. Concerns come before good news.
   const seen = new Set<string>()
-  return out.sort((a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity]).filter(f => !seen.has(f.personId) && !!seen.add(f.personId))
+  return out.sort((a, b) => Number(!!a.positive) - Number(!!b.positive) || SEV_ORDER[a.severity] - SEV_ORDER[b.severity])
+    .filter(f => !seen.has(f.personId) && !!seen.add(f.personId))
 }
 
 // ── Labels ────────────────────────────────────────────────────────
