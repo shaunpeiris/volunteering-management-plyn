@@ -1,14 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { version } from '../package.json'
 import { today } from './lib/dates'
-import { matchEvent, nameVariants, type EventDoc, type Hit } from './lib/events'
+import { projectsFrom, type Project } from './lib/events'
 import { hasGoogleToken } from './lib/google'
 import { buildRoster, type Member } from './lib/members'
 import { downloadReport } from './lib/report'
 import { buildCtx, computeFlags, type Ctx, type Flag } from './lib/rules'
 import { loadSettings, persistSettings, type Settings } from './lib/settings'
 import { buildSignups, type Signup } from './lib/signups'
-import { eventsFrom, loadCache, meetingsFrom, saveCache, syncAll, type Cache } from './lib/sync'
+import { decksFrom, loadCache, meetingsFrom, saveCache, syncAll, type Cache } from './lib/sync'
 import Attendance from './pages/Attendance'
 import Composer, { type MessageTarget } from './pages/Composer'
 import Home from './pages/Home'
@@ -29,8 +29,7 @@ type App = {
   rosterWarnings: string[]
   flags: Flag[]
   signups: Signup[]
-  events: EventDoc[]
-  eventHits: Map<string, Map<string, Hit>>   // event id → person id ("signup:<key>" for sign-ups not in the minutes) → hit
+  events: Project[]   // project.people: person id ("signup:<key>" for sign-ups not in the minutes) → names line
   openPerson: (ref: PersonRef) => void
   message: (t: MessageTarget) => void
   report: () => void
@@ -77,7 +76,8 @@ export default function App() {
   const toast = useCallback((m: string) => { setToastMsg(m); setTimeout(() => setToastMsg(''), 3500) }, [])
   const sync = useCallback(async () => {
     try {
-      const next = await syncAll(s, cache, setSyncing)
+      // Show each part (responses, minutes, slides) as soon as it's read.
+      const next = await syncAll(s, cache, setSyncing, setCache)
       setCache(next)
       const kept = saveCache(next)
       const errs = Object.values(next.errors).length
@@ -95,14 +95,13 @@ export default function App() {
     const roster = buildRoster(meetingsFrom(cache, s))
     const ctx = buildCtx({ settings: s, people: roster.people, meetings: roster.meetings, attendance: roster.attendance }, t)
     const signups = buildSignups(cache.sheet?.rows ?? [], s, t, roster.people)
-    const events = eventsFrom(cache)
-    const variants = nameVariants([
+    // People who can be named on project slides: everyone in the minutes, plus sign-ups not in the minutes.
+    const events = projectsFrom(decksFrom(cache), [
       ...roster.people.map(p => ({ id: p.id, name: p.full_name, nick: p.nick })),
       ...signups.filter(x => !x.memberId).map(x => ({ id: `signup:${x.key}`, name: x.name })),
     ])
-    const eventHits = new Map(events.map(e => [e.id, matchEvent(e, variants)]))
     const byId = new Map(roster.people.map(p => [p.id, p]))
-    return { ctx, members: roster.people, rosterWarnings: roster.warnings, flags: computeFlags(ctx), signups, events, eventHits, byId }
+    return { ctx, members: roster.people, rosterWarnings: roster.warnings, flags: computeFlags(ctx), signups, events, byId }
   }, [cache, s])
 
   if (!s.name) return <Welcome onDone={name => setS({ ...s, name })} />

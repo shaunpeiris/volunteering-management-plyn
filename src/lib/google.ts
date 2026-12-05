@@ -113,7 +113,7 @@ export async function listFolder(urlOrId: string, token: string): Promise<DriveF
 
 export const isMinutesFile = (f: DriveFile) => f.mimeType === GDOC || f.mimeType === DOCX || f.mimeType === MIME.pdf || /\.(docx|pdf)$/i.test(f.name)
 
-/** Plain text of a Google Slides or Google Doc (Drive export). */
-export async function exportText(f: DriveFile, token: string): Promise<string> {
-  return (await drive(`files/${f.id}/export?mimeType=text%2Fplain`, token)).text()
+/** A Google Slides deck exported as .pptx, so each slide's text boxes, sizes and title are kept. */
+export async function exportPptx(f: DriveFile, token: string): Promise<ArrayBuffer> {
+  return (await drive(`files/${f.id}/export?mimeType=${encodeURIComponent(MIME.pptx)}`, token)).arrayBuffer()
 }

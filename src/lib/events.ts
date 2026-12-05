@@ -1,92 +1,95 @@
-// Event participation: which people's names appear in each event's slides.
+// Events = the project slides in the monthly meeting decks ("CHAPTER 05: OUR PROJECTS").
+// The slide title is the event name ("Drone Discovery Workshop"); the names box on the slide
+// ("Shaun, Pei Yun, Ryan, Glenda & Chen Xi") lists the people in charge.
 import { iso, monthIndex } from './dates'
-import { tokens } from './names'
+import { normalise, tokens } from './names'
 
-export type EventDoc = { id: string; name: string; date: string | null; lines: string[]; files: string[]; note?: string }
+export type Block = { lines: string[]; size: number; title: boolean }   // one text box on a slide
+export type Slide = { blocks: Block[] }
+export type Deck = { name: string; slides: Slide[] }
 export type Person = { id: string; name: string; nick?: string | null }
-export type Hit = { ic: boolean; evidence: string }
-
-const words = (s: string) => new Set(s.split(/\s+/))
-// Surnames and name parts shared by many people: never enough on their own.
-const SURNAMES = words('tan lim lee ng ong wong goh chua chan koh teo ang yeo tay ho low toh sim chong chia seah lau leong lum poon chen wang kong heng cheong chiam peh soh foo yap quek tham loh liew chew chin chai neo kwek lai pang phua tang yong zhang huang wu liu yang zhou guo luo zheng liang deng cao peng zeng pan cai cheng')
-const CONNECTORS = words('bin binte binti bte bt d o s o a l ap')
-const COMMON = words('muhammad mohamed mohammed mohamad mohd muhd nur nurul siti abdul ahmad abdullah ismail ibrahim hassan hussain ali kumar singh kaur raj devi rani lakshmi')
-// Words that are also ordinary English or slide words (month names, "Grace period", "Team Faith").
-const STOP = words('january february march april may june july august september october november december grace faith hope joy crystal summer hazel angel jade ruby pearl rose ivy autumn winter sky sunny dawn eve honey mark will bill guy art max king queen event events team teams member members volunteer volunteers project projects planning committee budget venue total community youth network paya lebar kovan centre center games station booth registration emcee photographer photos logistics publicity finance programme program activity activities overview agenda timeline manpower family families elderly children school details others first second third chairman secretary treasurer auditor observer leader leaders support helpers helper briefing meeting')
-const NEVER_ALONE = new Set([...SURNAMES, ...CONNECTORS, ...COMMON])
-const IC_WORDS = 'ic|i\\/c|in[- ]?charge|leads?|head|chair|chairperson|organi[sz]ers?|coordinators?|planners?|planning|committee|planning committee|oic'
-const IC_RE = new RegExp(`\\b(${IC_WORDS})\\b`, 'i')
-const IC_HEADER = new RegExp(`^\\s*(project\\s+)?(${IC_WORDS})\\s*:?\\s*$`, 'i') // a heading line like "IC:" above the names
-
-type Variant = { toks: string[]; partial: boolean }
-export type Variants = Map<string, { list: Variant[]; own: Set<string> }>
-
-/**
- * Ways a person's name might be written on a slide: full name (also with the given name run together,
- * "Tan Jiaying"), nickname, a 2-word part only they have ("Kai Wen"), or a 5+ letter word only they have ("Priscilla").
- */
-export function nameVariants(people: Person[]): Variants {
-  const toks = new Map(people.map(p => [p.id, tokens(p.name)]))
-  const bigramOwners = new Map<string, Set<string>>(), wordOwners = new Map<string, Set<string>>()
-  for (const [id, t] of toks) {
-    for (let i = 0; i < t.length - 1; i++) {
-      const b = `${t[i]} ${t[i + 1]}`
-      bigramOwners.set(b, (bigramOwners.get(b) ?? new Set()).add(id))
-    }
-    for (const w of t) wordOwners.set(w, (wordOwners.get(w) ?? new Set()).add(id))
-  }
-  const out: Variants = new Map()
-  for (const p of people) {
-    const t = toks.get(p.id)!
-    const list = new Map<string, Variant>()
-    const add = (v: string[], partial: boolean) => { if (v.length) list.set(v.join(' '), { toks: v, partial }) }
-    if (t.length >= 2) add(t, false)
-    if (t.length >= 3) add([t[0], t.slice(1).join('')], false)
-    const nick = p.nick ? tokens(p.nick) : []
-    if (nick.length === 1 && nick[0].length >= 4 && !STOP.has(nick[0]) && !NEVER_ALONE.has(nick[0]) && (wordOwners.get(nick[0])?.size ?? 0) <= 1) add(nick, true)
-    for (let i = 0; i < t.length - 1; i++) {
-      if (NEVER_ALONE.has(t[i]) || CONNECTORS.has(t[i + 1]) || STOP.has(t[i])) continue
-      if (bigramOwners.get(`${t[i]} ${t[i + 1]}`)!.size === 1 && !(i === 0 && t.length === 2)) add([t[i], t[i + 1]], true)
-    }
-    for (const w of t) if (w.length >= 5 && wordOwners.get(w)!.size === 1 && !NEVER_ALONE.has(w) && !STOP.has(w)) add([w], true)
-    out.set(p.id, { list: [...list.values()], own: new Set(t) })
-  }
-  return out
+export type Project = {
+  key: string
+  name: string
+  date: string | null
+  decks: string[]                  // monthly decks it appears in
+  people: Map<string, string>      // person id → the names line it came from
+  unmatched: string[]              // names on the slide that didn't match exactly one person
 }
 
-/**
- * A partial name only counts when the words around it don't belong to someone else:
- * "Tan Wei Ming" is not "Lim Wei Ming"; "Hafiz Bin Rahman" is not "Muhammad Hafiz Bin Ismail".
- */
-function fits(lt: string[], i: number, len: number, own: Set<string>): boolean {
-  const before = lt[i - 1], after = lt[i + len]
-  if (before && NEVER_ALONE.has(before) && !own.has(before)) return false
-  if (after && SURNAMES.has(after) && !own.has(after)) return false
-  if (after && CONNECTORS.has(after)) { const next = lt[i + len + 1]; if (next && !own.has(next)) return false }
-  return true
+const CHAPTER_RE = /^chapter\s*\d+\s*[:.\-–]?\s*(.*)$/i
+const DIVIDER_RE = /^(chapter\s*\d+\s*[:.\-–]?\s*)?(our|upcoming|on-?going|past|completed|current)?\s*projects?$/i
+// Titles of supporting slides inside a project section, not events themselves.
+const GENERIC_TITLE = /^(budget|statement of accounts?|details|workshop details|event details|overview|timeline|agenda|programme( outline)?|program( outline)?|thank you|q ?& ?a|recap|summary|photos?|sign ?ups? are full!?|we need volunteers.*)$/i
+const NAME_SEP = /\s*(?:,|&|\+|\/|\band\b)\s*/i
+const NAME_PART = /^[A-Za-z][A-Za-z.'’-]*(?: [A-Za-z][A-Za-z.'’-]*){0,3}$/
+
+/** Matches a written name ("Pei Yun", "Glenda", "Chen Xi", "Jerome") to exactly one person, if possible. */
+function resolver(people: Person[]) {
+  const index = people.map(p => ({ id: p.id, toks: tokens(p.name), nick: p.nick ? tokens(p.nick).join(' ') : '' }))
+  const containsRun = (hay: string[], t: string[]) => {
+    for (let i = 0; i + t.length <= hay.length; i++) if (t.every((x, k) => hay[i + k] === x)) return true
+    // "Peiyun" written for "Pei Yun"
+    const squash = t.join('')
+    for (let i = 0; i < hay.length; i++) for (let j = i + 2; j <= hay.length; j++) if (hay.slice(i, j).join('') === squash) return true
+    return false
+  }
+  return (part: string): string | 'ambiguous' | null => {
+    const t = tokens(part)
+    if (!t.length) return null
+    const whole = t.join(' ')
+    const exact = index.filter(p => p.toks.join(' ') === whole || p.nick === whole)
+    if (exact.length === 1) return exact[0].id
+    const hits = index.filter(p => containsRun(p.toks, t) || p.nick === whole)
+    return hits.length === 1 ? hits[0].id : hits.length > 1 ? 'ambiguous' : null
+  }
 }
 
-/** People whose name appears in the event's slides; "IC" when on (or under) a line about leading or planning. */
-export function matchEvent(ev: EventDoc, variants: Variants): Map<string, Hit> {
-  const lines = ev.lines.map(raw => ({ raw, toks: tokens(raw) }))
-  const hits = new Map<string, Hit>()
-  for (const [id, { list, own }] of variants) {
-    found: for (const v of list) {
-      for (const [li, l] of lines.entries()) {
-        for (let i = 0; i + v.toks.length <= l.toks.length; i++) {
-          if (!v.toks.every((t, k) => l.toks[i + k] === t)) continue
-          if (v.partial && !fits(l.toks, i, v.toks.length, own)) continue
-          const ic = IC_RE.test(l.raw) || IC_HEADER.test(lines[li - 1]?.raw ?? '')
-          hits.set(id, { ic, evidence: `"${v.toks.join(' ')}" in: ${l.raw.slice(0, 120)}` })
-          break found
+/** A line like "Shaun, Pei Yun, Ryan, Glenda & Chen Xi": mostly names of people we know. */
+function namesLine(line: string, resolve: ReturnType<typeof resolver>) {
+  if (line.includes(':') || line.length > 120) return null
+  const parts = line.split(NAME_SEP).map(s => s.trim()).filter(Boolean)
+  if (!parts.length || parts.length > 12 || !parts.every(p => NAME_PART.test(p))) return null
+  const resolved = parts.map(p => ({ part: p, id: resolve(p) }))
+  const known = resolved.filter(r => r.id).length
+  return known >= 1 && known / parts.length >= 0.5 ? resolved : null
+}
+
+export function projectsFrom(decks: Deck[], people: Person[]): Project[] {
+  const resolve = resolver(people)
+  const projects = new Map<string, Project>()
+  for (const deck of decks) {
+    let chapter = ''
+    for (const slide of deck.slides) {
+      const lines = slide.blocks.flatMap(b => b.lines)
+      const ch = lines.map(l => l.match(CHAPTER_RE)).find(Boolean)
+      if (ch) chapter = ch[1]
+      if (!/project/i.test(chapter)) continue
+      const names = lines.map(l => ({ line: l, parts: namesLine(l, resolve) })).filter(x => x.parts)
+      const nameText = new Set(names.map(n => n.line))
+      // Title: the slide's title box, else its biggest text, skipping the chapter header and the names box.
+      const title = [...slide.blocks].sort((a, b) => Number(b.title) - Number(a.title) || b.size - a.size)
+        .map(b => b.lines.join(' ').trim())
+        .find(t => t.length >= 3 && t.length <= 80 && !CHAPTER_RE.test(t) && !DIVIDER_RE.test(t) && !nameText.has(t) && !GENERIC_TITLE.test(t))
+      if (!title) continue
+      const key = normalise(title)
+      const p: Project = projects.get(key) ?? { key, name: title, date: null, decks: [], people: new Map(), unmatched: [] }
+      p.date ??= eventDate(title, lines)
+      if (!p.decks.includes(deck.name)) p.decks.push(deck.name)
+      for (const n of names) for (const r of n.parts!) {
+        if (r.id && r.id !== 'ambiguous') { if (!p.people.has(r.id)) p.people.set(r.id, n.line) }
+        else {
+          const label = r.id === 'ambiguous' ? `${r.part} (more than one person)` : `${r.part} (not found)`
+          if (!p.unmatched.includes(label)) p.unmatched.push(label)
         }
       }
+      projects.set(key, p)
     }
   }
-  return hits
+  return [...projects.values()].sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.name.localeCompare(b.name))
 }
 
-/** Event date from the name, else the slides (e.g. "Date: Saturday, 31 October 2026"), else null. */
+/** Event date from the title, else the slide ("Date: Saturday, 31 October 2026"), else null. */
 export function eventDate(name: string, lines: string[]): string | null {
   for (const text of [name, ...lines.slice(0, 80)]) {
     let m = text.match(/\b(\d{1,2})(?:st|nd|rd|th)?[\s_-]+([A-Za-z]{3,9})\.?,?[\s_-]+(\d{4})\b/)
@@ -97,14 +100,24 @@ export function eventDate(name: string, lines: string[]): string | null {
   return null
 }
 
-/** Text of a .pptx: one line per paragraph, slides in order. */
-export async function pptxLines(buf: ArrayBuffer): Promise<string[]> {
+const decodeXml = (s: string) =>
+  s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&')
+const paras = (xml: string) =>
+  xml.split(/<\/a:p>/).map(p => decodeXml(p.replace(/<a:br\/>/g, ' ').replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim()).filter(Boolean)
+
+/** Slides of a .pptx (Google Slides are exported as .pptx): each text box with its font size and whether it's the title. */
+export async function pptxSlides(buf: ArrayBuffer): Promise<Slide[]> {
   const { unzipSync, strFromU8 } = await import('fflate')
   const files = unzipSync(new Uint8Array(buf), { filter: f => /^ppt\/slides\/slide\d+\.xml$/.test(f.name) })
   const num = (n: string) => Number(n.match(/slide(\d+)\.xml$/)![1])
-  return Object.keys(files).sort((a, b) => num(a) - num(b)).flatMap(name =>
-    strFromU8(files[name]).split(/<\/a:p>/).map(p => decodeXml(p.replace(/<a:br\/>/g, ' ').replace(/<[^>]+>/g, '')).trim()).filter(Boolean))
+  return Object.keys(files).sort((a, b) => num(a) - num(b)).map(name => {
+    const xml = strFromU8(files[name])
+    const shapes: Block[] = [...xml.matchAll(/<p:sp[\s>][\s\S]*?<\/p:sp>/g)].map(([sp]) => ({
+      lines: paras(sp),
+      size: Math.max(0, ...[...sp.matchAll(/\bsz="(\d+)"/g)].map(m => Number(m[1]))),
+      title: /<p:ph[^>]*type="(?:title|ctrTitle)"/.test(sp),
+    }))
+    const tables: Block[] = [...xml.matchAll(/<a:tbl>[\s\S]*?<\/a:tbl>/g)].map(([t]) => ({ lines: paras(t), size: 0, title: false }))
+    return { blocks: [...shapes, ...tables].filter(b => b.lines.length) }
+  })
 }
-
-const decodeXml = (s: string) =>
-  s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&')

@@ -4,7 +4,7 @@ A read-only dashboard for Paya Lebar Youth Network's Volunteer Management team. 
 
 1. **Volunteer response sheet**: new sign-ups, who wants to be a GRL, who hasn't been contacted, PA approval status.
 2. **Meeting minutes folder**: attendance per term-year, the 50% GRL/KOB criterion, Observer progress (3 meetings in 6 months).
-3. **Event slides folder**: whose names appear in each event's slides (participation and IC).
+3. **Monthly meeting slides folder**: the project slides ("Our Projects") give each event and the people in charge.
 
 **Live:** https://shaunpeiris.github.io/volunteering-management-plyn/
 
@@ -22,11 +22,12 @@ The app never changes anything in Drive and stores nothing on a server. Update d
 ### How attendance is counted
 - Names come straight from the PRESENT / ABSENT WITH APOLOGIES lists. The same words in any order count as the same person ("Goh Kai Wen" = "Kai Wen Goh"). Different spellings count as different people.
 - Someone counts from the first to the last meeting they're listed in. Not listed in between = absent. Absent with apologies = absent.
-- Months with no minutes by the 7th of the next month count as "no meeting". August is no-meeting by default.
-- GRL/KOB: at least 50% of meetings held per term-year (30 Sep boundary). Observer: 3 meetings within 6 months of their first meeting as Observer (the sheet has no PA approval date).
+- Everything is counted over the **whole term** (both years together): meetings held from the term start until today, plus the meetings still expected.
+- Months with no minutes by the 7th of the next month count as "no meeting". August is no-meeting by default. Change any month on Attendance → Meetings by month.
+- GRL/KOB: at least 50% of the term's meetings. Observer: 3 meetings within 6 months of their first meeting as Observer (the sheet has no PA approval date).
 
-### How event participation is found
-Each event = one slide deck in the events folder, or one subfolder of decks. A person counts as involved if the slides contain their full name, nickname, a two-word part of their name nobody else has ("Kai Wen"), or a unique first name of 5+ letters ("Priscilla"). Shared parts ("Jia En"), surnames, Malay/Indian name connectors (bin, binte, d/o), very common names (Muhammad, Nur, Kumar…) and words like month names are never used alone, and a partial name is ignored when the word next to it is someone else's surname ("Tan Wei Ming" is not "Lim Wei Ming"). "IC" = the name is on a line mentioning IC, in charge, lead, planning or committee, or under a heading like "IC:". Hover a tick to see the evidence.
+### How events are found
+The app reads the monthly meeting decks (Google Slides or .pptx) and looks at the slides under a "Chapter …: Our Projects" heading. Each project slide's title is the event (e.g. "Drone Discovery Workshop"), and the names box on the slide (e.g. "Priscilla, Kai Wen & Marcus") lists the people in charge. Each written name is matched to the one person whose name contains it (full name, nickname, or part of the name). A name that fits more than one person (e.g. two Ryans) is listed under "names that couldn't be matched" instead of being guessed. A project appearing in several months' decks counts once. Supporting slides titled "Budget", "Statement of Accounts" and the like are skipped.
 
 ## Settings
 Your name, next meeting / Observers Brief dates (used in messages), the three Drive links, term dates and criteria, message templates. Settings live in your browser.

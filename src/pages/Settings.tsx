@@ -42,7 +42,7 @@ export default function SettingsPage() {
         <p className="small muted">The app only reads these files. To change a volunteer's details, update the sheet; then Sync.</p>
         {link('sheetUrl', 'Volunteer response sheet (include the #gid=… part so "Update in sheet" opens the right tab)', 'https://docs.google.com/spreadsheets/d/…/edit#gid=…')}
         {link('folderUrl', 'Meeting minutes folder', 'https://drive.google.com/drive/folders/…')}
-        {link('eventsUrl', 'Event slides folder (one deck or subfolder per event)', 'https://drive.google.com/drive/folders/…')}
+        {link('eventsUrl', 'Monthly meeting slides folder (events are read from the "Our Projects" slides)', 'https://drive.google.com/drive/folders/…')}
         {[g.sheetUrl, g.folderUrl, g.eventsUrl].some(u => u && !idFromUrl(u)) && <div className="banner small">One of the links doesn't look like a Google Drive link.</div>}
         <details className="small">
           <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Google sign-in setup (Client ID)</summary>
@@ -86,7 +86,7 @@ export default function SettingsPage() {
 
       <section className="card stack">
         <h2>Data on this device</h2>
-        <p className="small muted">Synced data is a copy of what's in Drive, kept only until this browser is closed. Signing out clears it now; it's safe (just sync again).</p>
+        <p className="small muted">Synced data is a copy of what's in Drive, kept only until this browser is closed.</p>
         <div className="row">
           <button className="btn" onClick={() => { clearCache(); location.reload() }}>Sign out and clear synced data</button>
           <button className="btn danger" onClick={() => { if (confirm('Reset all settings on this device to the defaults?')) { persist({ ...DEFAULT_SETTINGS, name: s.name }); location.reload() } }}>Reset settings</button>

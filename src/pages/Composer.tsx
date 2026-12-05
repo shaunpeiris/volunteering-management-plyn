@@ -3,10 +3,10 @@ import { useApp } from '../App'
 import { fmt } from '../lib/dates'
 import { MISSING_HINT, render, sgNumber, telegramLink, templateText, TEMPLATES, whatsappLink } from '../lib/messaging'
 import { roleCat } from '../lib/minutes'
-import { grlStats, observerStats, termYearOf } from '../lib/rules'
+import { grlStats, observerStats, termRange } from '../lib/rules'
 import { copy, Field, Modal } from '../ui'
 
-export type MessageTarget = { name: string; phone: string | null; template: string | null; memberId: string | null }
+export type MessageTarget = { name: string; phone: string | null; phoneFrom?: string; template: string | null; memberId: string | null }
 
 /** Prefilled message to send from your own phone. The app doesn't record it; update the sheet after contacting someone. */
 export default function Composer({ target, onClose }: { target: MessageTarget; onClose: () => void }) {
@@ -17,8 +17,7 @@ export default function Composer({ target, onClose }: { target: MessageTarget; o
 
   const vars = useMemo(() => {
     const p = target.memberId ? member(target.memberId) : undefined
-    const ty = termYearOf(ctx.today, ctx.s)
-    const g = p && ty ? grlStats(p, ty, ctx) : null
+    const g = p ? grlStats(p, termRange(ctx.s), ctx) : null
     const o = p ? observerStats(p, ctx) : null
     return {
       first_name: name.trim(), sender_name: s.name,
@@ -52,6 +51,7 @@ export default function Composer({ target, onClose }: { target: MessageTarget; o
           <textarea value={text} onChange={e => setEdited(e.target.value)} rows={8} />
         </Field>
         {missing.map(m => <div key={m} className="banner small">Missing {`{${m}}`}. {MISSING_HINT[m] ?? 'Fill it in or edit the message.'}</div>)}
+        {target.phone && target.phoneFrom && target.phoneFrom !== target.name && <p className="small muted" style={{ margin: 0 }}>Phone number {target.phone} is from the sign-up "{target.phoneFrom}". Check it's the right person.</p>}
         {!sgNumber(target.phone) && <div className="banner small">{target.phone ? `"${target.phone}" isn't a Singapore mobile number.` : 'No phone number in the sheet.'} Copy the message instead.</div>}
         <div className="row">
           {wa && ok ? <a className="btn primary" href={wa} target="_blank" rel="noreferrer">WhatsApp</a> : <button className="btn primary" disabled>WhatsApp</button>}

@@ -6,16 +6,16 @@ import { LOW_ATTENDANCE, plannedMeetings } from '../lib/rules'
 import { INTEREST_LABEL, sheetCellLink, STATUS_LABEL, wantsGrl, type Signup } from '../lib/signups'
 import { RoleBadge, SevDot } from '../ui'
 
-const KPIS: { key: string; label: string; codes: string[]; list: 'signups' | 'followups' }[] = [
-  { key: 'new', label: 'Not contacted', codes: ['NEW_UNCONTACTED'], list: 'signups' },
-  { key: 'grl', label: 'Want GRL, no PA form yet', codes: ['GRL_INTEREST_UNACTIONED'], list: 'signups' },
-  { key: 'pa', label: 'Awaiting PA approval', codes: ['BRIEF_NO_PA', 'PA_PENDING_LONG'], list: 'signups' },
-  { key: 'low', label: 'Low attendance', codes: LOW_ATTENDANCE, list: 'followups' },
-  { key: 'coffee', label: 'Ready for coffee chat', codes: ['OBS_READY_COFFEE'], list: 'followups' },
+const KPIS: { key: string; label: string; hint: string; codes: string[]; list: 'signups' | 'followups' }[] = [
+  { key: 'new', label: 'Not contacted', hint: 'Signed up this term, and nobody has contacted them yet (the sheet\'s "Contacted?" column is empty).', codes: ['NEW_UNCONTACTED'], list: 'signups' },
+  { key: 'grl', label: 'Want GRL, no PA form yet', hint: 'Want to be a GRL and were contacted, but haven\'t submitted the PA Volunteer Registration form after 3 weeks.', codes: ['GRL_INTEREST_UNACTIONED'], list: 'signups' },
+  { key: 'pa', label: 'Awaiting PA approval', hint: 'Attended the volunteer brief or submitted the PA form, but PA approval isn\'t marked in the sheet. Check with Michelle.', codes: ['BRIEF_NO_PA', 'PA_PENDING_LONG'], list: 'signups' },
+  { key: 'low', label: 'Low attendance', hint: 'GRLs/KOBs close to or below 50% of meetings this term, or who missed several in a row; Observers falling behind on their 3 meetings.', codes: LOW_ATTENDANCE, list: 'followups' },
+  { key: 'coffee', label: 'Ready for coffee chat', hint: 'Observers who have attended their 3 meetings. Next step: a coffee chat with the VM team/KOBs before they become a GRL.', codes: ['OBS_READY_COFFEE'], list: 'followups' },
 ]
 
 export default function Home() {
-  const { s, ctx, cache, syncing, sync, report, signups, flags } = useApp()
+  const { s, ctx, cache, syncing, sync, report, signups, flags, events } = useApp()
   const [kpi, setKpi] = useState<string | null>(null)
   const hour = Number(new Date().toLocaleString('en-SG', { hour: 'numeric', hour12: false, timeZone: 'Asia/Singapore' }))
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
@@ -40,7 +40,7 @@ export default function Home() {
       <div className="card spread">
         <span className="small">
           {cache.syncedAt
-            ? <>Last synced {new Date(cache.syncedAt).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · {signups.length} sign-ups · {ctx.meetings.length} meetings · {cache.events.length} events</>
+            ? <>Last synced {new Date(cache.syncedAt).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · {signups.length} sign-ups · {ctx.meetings.length} meetings · {events.length} events{syncing ? ' · still loading…' : ''}</>
             : <>Not synced yet. Sync to read the volunteer responses, meeting minutes and event slides from Google Drive.</>}
         </span>
         <div className="row">
@@ -57,14 +57,14 @@ export default function Home() {
 
       <div className="kpis">
         {KPIS.map(k => (
-          <button key={k.key} className={`kpi ${kpi === k.key ? 'on' : ''}`} aria-pressed={kpi === k.key} onClick={() => setKpi(kpi === k.key ? null : k.key)}>
+          <button key={k.key} className={`kpi ${kpi === k.key ? 'on' : ''}`} title={k.hint} aria-pressed={kpi === k.key} onClick={() => setKpi(kpi === k.key ? null : k.key)}>
             <b>{count(k)}</b><span>{k.label}</span>
           </button>
         ))}
       </div>
       {active && (
         <div className="banner blue row">
-          <span className="grow">Showing only <b>{active.label}</b>.</span>
+          <span className="grow">Showing only <b>{active.label}</b>: {active.hint}</span>
           <button className="btn sm" onClick={() => setKpi(null)}>Show all</button>
         </div>
       )}
@@ -111,7 +111,7 @@ function SignupList({ codes }: { codes: string[] | null }) {
       </div>
       <div className="list">
         {!list.length && <div className="item muted small">{cache.sheet ? 'No sign-ups match these filters.' : 'Sync to load the volunteer responses.'}</div>}
-        {list.map(x => <SignupRow key={x.key} x={x} onOpen={() => openPerson({ signupKey: x.key })} onMessage={() => message({ name: x.name, phone: x.phone, template: x.flag?.template ?? (wantsGrl(x.interest) ? 'welcome_grl' : 'welcome_adhoc'), memberId: x.memberId })} />)}
+        {list.map(x => <SignupRow key={x.key} x={x} onOpen={() => openPerson({ signupKey: x.key })} onMessage={() => message({ name: x.name, phone: x.phone, phoneFrom: x.name, template: x.flag?.template ?? (wantsGrl(x.interest) ? 'welcome_grl' : 'welcome_adhoc'), memberId: x.memberId })} />)}
       </div>
     </section>
   )
@@ -127,8 +127,8 @@ function SignupRow({ x, onOpen, onMessage }: { x: Signup; onOpen: () => void; on
         <div className="grow">
           <div className="row">
             <button className="linkbtn" onClick={onOpen}>{x.name}</button>
-            <span className={`badge ${wantsGrl(x.interest) ? 'blue' : ''}`}>{INTEREST_LABEL[x.interest]}</span>
-            <span className="badge">{STATUS_LABEL[x.offRamp ?? x.stage]}</span>
+            <span className={`badge ${wantsGrl(x.interest) ? 'blue' : ''}`} title="From the sign-up form's commitment question">{INTEREST_LABEL[x.interest]}</span>
+            <span className="badge" title="Progress, from the sheet's Contacted by, PA form and Conversion columns">{STATUS_LABEL[x.offRamp ?? x.stage]}</span>
           </div>
           <div className="small muted">
             Signed up {fmt(x.signedUp)}{x.rows.length > 1 ? ` (${x.rows.length} times)` : ''} · {x.contact
@@ -155,8 +155,10 @@ function Followups({ codes }: { codes: string[] | null }) {
       <div className="list">
         {!list.length && <div className="item muted small">{Object.keys(cache.minutes).length ? 'No attendance follow-ups.' : 'Sync to load the meeting minutes.'}</div>}
         {list.map(f => {
-          const p = member(f.personId)!
-          const phone = signups.find(x => x.memberId === p.id)?.phone ?? null
+          const p = member(f.personId)
+          if (!p) return null
+          const signup = signups.find(x => x.memberId === p.id)
+          const phone = signup?.phone ?? null
           return (
             <div className="item" key={f.personId + f.code}>
               <SevDot severity={f.severity} positive={f.positive} />
@@ -166,7 +168,9 @@ function Followups({ codes }: { codes: string[] | null }) {
                   <div className="small">{f.reason}</div>
                 </div>
                 <div className="actions">
-                  {phone && f.template && <button className="btn sm primary" onClick={() => message({ name: p.nick ?? p.full_name, phone, template: f.template, memberId: p.id })}>Message</button>}
+                  {phone && f.template
+                    ? <button className="btn sm primary" onClick={() => message({ name: p.nick ?? p.full_name, phone, phoneFrom: signup!.name, template: f.template, memberId: p.id })}>Message</button>
+                    : f.template && <span className="small muted" title="Phone numbers come from the volunteer response sheet; this person isn't in it (or their name there is spelled very differently).">No phone in sheet</span>}
                   <button className="btn sm" onClick={() => openPerson({ memberId: p.id })}>Attendance</button>
                 </div>
               </div>

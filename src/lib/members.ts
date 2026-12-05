@@ -79,11 +79,11 @@ export function buildRoster(input: ParsedMeeting[]) {
 }
 
 /**
- * Link a sign-up to someone in the minutes only on a confident match: same words (any order, spacing),
- * the minutes name plus nickname ("Koh Mei Ling, Amanda"), or one near-identical word ("Fernandes"/"Fernandez").
- * Partial names are not linked: a wrong link would put someone else's phone number on a member.
+ * Link a sign-up to someone in the minutes: same words (any order, spacing), name plus nickname
+ * ("Koh Mei Ling, Amanda"), a near-identical word ("Fernandes"/"Fernandez"), or most of the name when only
+ * one person fits ("Arjun Nair" = "Arjun Nair Menon"). Similar-name links are labelled so a wrong one is easy to spot.
  */
-export function linkToMember(name: string, members: Member[]): string | null {
+export function linkToMember(name: string, members: Member[]): { id: string; similar: boolean } | null {
   const m = matchName(name, members.map(p => ({ id: p.id, names: [...candidateNames(p), ...(p.nick ? [`${p.full_name} ${p.nick}`] : [])] })))
-  return m.id && m.method !== 'partial' ? m.id : null
+  return m.id ? { id: m.id, similar: m.method === 'partial' || m.method === 'fuzzy' } : null
 }

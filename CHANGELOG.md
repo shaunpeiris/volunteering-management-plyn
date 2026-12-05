@@ -3,6 +3,15 @@
 Versions follow MAJOR.MINOR.PATCH: **major** = how the app works changes, **minor** = new features, **patch** = fixes and small tweaks.
 The version is shown in the app's sidebar and in Settings.
 
+## 2.1.0 (5 Dec 2026)
+- **Attendance counts the whole term** (Year 1 and Year 2 together) against the meetings held from the term start until today, with no-meeting months left out. The year switch is gone.
+- **Events are the project slides** in the monthly meeting decks ("Our Projects" chapter): the slide title is the event (e.g. "Drone Discovery Workshop") and the names box lists the people in charge. Names that fit more than one person (e.g. "Ryan") are listed instead of guessed.
+- **Sync shows each part as soon as it's ready** (responses, then minutes, then slides).
+- **Meetings by month** is now a clear list with buttons ("No meeting", "There was a meeting", "Undo").
+- Clearer wording: each Home card explains itself; progress labels like "Added to the ad-hoc Telegram group" and "PA form submitted, awaiting approval".
+- Message buttons: sign-ups link to minutes names again when most of the name matches, and the app shows which sign-up a phone number came from. People with no phone number say so.
+- The Excel report follows the same changes (whole-term attendance, events with people in charge).
+
 ## 2.0.1 (5 Dec 2026)
 - Home header shows one total for the whole term (Year 1 and Year 2 together), e.g. "10 of ~21 meetings held", and says "not synced yet" instead of 0 before the first sync.
 

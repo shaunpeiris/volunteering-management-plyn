@@ -16,6 +16,9 @@ export function termYears(s: Settings): TermYear[] {
   return out
 }
 export const termYearOf = (d: string, s: Settings) => termYears(s).find(t => d >= t.start && d <= t.end) ?? null
+/** The whole term (both years): attendance criteria are counted over this. */
+export const termRange = (s: Settings) => ({ start: s.termStart, end: s.termEnd })
+export type Range = { start: string; end: string }
 /** Month buckets of a term-year (a month belongs to the year containing its 15th). */
 export const termYearMonths = (ty: TermYear) =>
   monthsBetween(ty.start, ty.end).filter(m => { const mid = m.slice(0, 8) + '15'; return mid >= ty.start && mid <= ty.end })
@@ -95,7 +98,8 @@ export function classifyGrl(M: number, allowed: number): GrlStatus {
   return 'on_track'
 }
 
-export function grlStats(p: PersonLite, ty: TermYear, ctx: Ctx): GrlStats {
+/** Attendance over a period (normally the whole term). P = meetings held + meetings still expected. */
+export function grlStats(p: PersonLite, ty: Range, ctx: Ctx): GrlStats {
   const rows = (ctx.rowsByPerson.get(p.id) ?? []).filter(r =>
     r.date >= ty.start && r.date <= ty.end && r.status !== 'not_expected' && isGrlOrKob(r.role_title))
   const H = rows.length
@@ -142,7 +146,7 @@ const SEV_ORDER: Record<Severity, number> = { critical: 0, warn: 1, info: 2 }
 
 export function computeFlags(ctx: Ctx): Flag[] {
   const out: Flag[] = []
-  const ty = termYearOf(ctx.today, ctx.s)
+  const term = termRange(ctx.s)
   const lastMeetings = ctx.meetings.slice(-4).map(m => m.id)
   for (const p of ctx.people) {
     const rows = ctx.rowsByPerson.get(p.id) ?? []
@@ -150,18 +154,18 @@ export function computeFlags(ctx: Ctx): Flag[] {
     if (!isActive(p, ctx.today)) continue
     const push = (f: Omit<Flag, 'personId'>) => out.push({ personId: p.id, ...f })
 
-    if ((cat === 'grl' || cat === 'kob') && ty) {
-      const g = grlStats(p, ty, ctx)
-      const base = `${g.A}/${g.H} attended this year`
-      if (g.status === 'not_met') push({ code: 'GRL_NOT_MET', severity: 'critical', template: 'reengage', reason: `${base}. Can't reach ${Math.round(ctx.s.threshold * 100)}% this year (${g.M} missed, ${g.allowed} allowed).` })
-      else if (g.status === 'at_limit') push({ code: 'GRL_AT_LIMIT', severity: 'warn', template: 'grl_checkin', reason: `${base}. At limit: no more misses this year.` })
-      else if (g.status === 'watch') push({ code: 'GRL_WATCH', severity: 'info', template: 'grl_checkin', reason: `${base}. Needs a nudge: 1 miss left.` })
+    if (cat === 'grl' || cat === 'kob') {
+      const g = grlStats(p, term, ctx)
+      const base = `Attended ${g.A} of ${g.H} meetings this term`
+      const pct = Math.round(ctx.s.threshold * 100)
+      if (g.status === 'not_met') push({ code: 'GRL_NOT_MET', severity: 'critical', template: 'reengage', reason: `${base}. Can't reach ${pct}% this term any more (${g.M} missed, ${g.allowed} allowed of ~${g.P}).` })
+      else if (g.status === 'at_limit') push({ code: 'GRL_AT_LIMIT', severity: 'warn', template: 'grl_checkin', reason: `${base}. At the limit: missing one more means below ${pct}%.` })
+      else if (g.status === 'watch') push({ code: 'GRL_WATCH', severity: 'info', template: 'grl_checkin', reason: `${base}. Only 1 more miss allowed this term.` })
 
-      const expected = rows.filter(r => r.status !== 'not_expected' && isGrlOrKob(r.role_title))
-      const yearRows = expected.filter(r => r.date >= ty.start)
+      const expected = rows.filter(r => r.status !== 'not_expected' && isGrlOrKob(r.role_title) && r.date >= term.start)
       const n = ctx.s.consecutiveMisses
-      if (yearRows.length >= 2 && !yearRows.some(r => r.status === 'present'))
-        push({ code: 'NEVER_ATTENDED', severity: 'critical', template: 'reengage', reason: `Hasn't attended this year (0/${yearRows.length}).` })
+      if (expected.length >= 2 && !expected.some(r => r.status === 'present'))
+        push({ code: 'NEVER_ATTENDED', severity: 'critical', template: 'reengage', reason: `Hasn't attended any meeting this term (0 of ${expected.length}).` })
       else if (expected.length >= n && expected.slice(-n).every(r => r.status !== 'present'))
         push({ code: 'CONSECUTIVE_MISSES', severity: 'critical', template: 'reengage', reason: `Missed the last ${n} meetings in a row.` })
     }
@@ -169,7 +173,7 @@ export function computeFlags(ctx: Ctx): Flag[] {
     if (cat === 'observer') {
       const o = observerStats(p, ctx)
       const win = o.end ? ` Window ends ${fmt(o.end)}.` : ''
-      if (o.status === 'complete') push({ code: 'OBS_READY_COFFEE', severity: 'info', positive: true, template: 'coffee_chat', reason: `${o.attended}/${ctx.s.observerRequired} Observer meetings done. Ready for a coffee chat.` })
+      if (o.status === 'complete') push({ code: 'OBS_READY_COFFEE', severity: 'info', positive: true, template: 'coffee_chat', reason: `Observer has attended ${o.attended} of ${ctx.s.observerRequired} meetings. Next step: a coffee chat with the VM team/KOBs before becoming a GRL.` })
       else if (o.status === 'expired') push({ code: 'OBS_WINDOW_EXPIRED', severity: 'critical', template: 'observer_nudge', reason: `Observer window ended with ${o.attended}/${ctx.s.observerRequired} meetings.` })
       else if (o.status === 'cant_finish') push({ code: 'OBS_CANT_FINISH', severity: 'critical', template: 'observer_nudge', reason: `Can't reach ${ctx.s.observerRequired} in time: ${o.attended} attended, ${o.left} meeting(s) left.${win}` })
       else if (o.status === 'behind') push({ code: 'OBS_BEHIND', severity: 'warn', template: 'observer_nudge', reason: `Behind: ${o.attended}/${ctx.s.observerRequired} Observer meetings.${win}` })

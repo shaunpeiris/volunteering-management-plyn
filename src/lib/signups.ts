@@ -25,6 +25,7 @@ export type Signup = {
   paApproved: boolean
   conversion: string
   memberId: string | null      // the same person in the minutes, if found
+  similarLink: boolean         // linked by a similar (not identical) name
   flag: SignupFlag | null
 }
 
@@ -44,6 +45,7 @@ export function buildSignups(rows: FormRow[], s: Settings, today: string, member
   return [...groups].map(([key, rs]) => {
     const latest = rs[rs.length - 1]
     const contactRow = [...rs].reverse().find(r => r.contact?.on) ?? [...rs].reverse().find(r => r.contact)
+    const link = linkToMember(latest.name, members)
     const sign: Signup = {
       key, name: latest.name, phone: latest.phone ?? rs.find(r => r.phone)?.phone ?? null, rows: rs, latest,
       signedUp: latest.submittedAt,
@@ -55,7 +57,8 @@ export function buildSignups(rows: FormRow[], s: Settings, today: string, member
       paSubmitted: rs.some(r => r.paSubmitted),
       paApproved: rs.some(r => r.paApproved),
       conversion: [...rs].reverse().find(r => r.raw.conversion)?.raw.conversion ?? '',
-      memberId: linkToMember(latest.name, members),
+      memberId: link?.id ?? null,
+      similarLink: !!link?.similar,
       flag: null,
     }
     sign.flag = signupFlag(sign, s, today, members)
@@ -106,11 +109,18 @@ export function sheetCellLink(sheetUrl: string, row: number, col: number | undef
   return `https://docs.google.com/spreadsheets/d/${id}/edit#${gid ? `gid=${gid}&` : ''}range=${colLetter(col ?? 0)}${row}`
 }
 
+/** Where they are in the journey, from the sheet's tracking columns. */
 export const STATUS_LABEL: Record<string, string> = {
-  new: 'New', contacted: 'Contacted', in_telegram: 'In Telegram', grl_interested: 'GRL-interested',
-  pa_form_submitted: 'PA form submitted', pa_approved: 'PA approved', observer: 'Observer',
-  coffee_chat_done: 'Coffee chat done', grl: 'Member (GRL)',
-  declined: 'Declined', no_reply: 'No reply', not_eligible: 'Not eligible', dropped: 'Dropped',
-  other_yn: 'With another YN', moved_to_grm: 'Moved to GRM',
+  new: 'New sign-up',
+  contacted: 'Contacted, not yet in a Telegram group',
+  in_telegram: 'Added to the ad-hoc Telegram group',
+  grl_interested: 'Interested in GRL',
+  pa_form_submitted: 'PA form submitted, awaiting approval',
+  pa_approved: 'PA approved',
+  observer: 'Observer',
+  coffee_chat_done: 'Coffee chat done',
+  grl: 'Member (GRL)',
+  declined: 'Decided not to continue', no_reply: 'No reply', not_eligible: 'Not eligible', dropped: 'Dropped out',
+  other_yn: 'With another Youth Network', moved_to_grm: 'Moved to GRM',
 }
 export const INTEREST_LABEL: Record<Commitment, string> = { both: 'Wants GRL + ad-hoc', long_term: 'Wants GRL', adhoc: 'Ad-hoc only', unsure: 'Unsure' }

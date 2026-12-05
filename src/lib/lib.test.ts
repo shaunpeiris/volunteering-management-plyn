@@ -4,10 +4,10 @@ import { matchName } from './names'
 import { parseContactedBy, parseFormRows } from './form'
 import { driveFileName, idFromUrl } from './google'
 import { DEFAULT_SETTINGS as S } from './settings'
-import { buildCtx, classifyGrl, computeFlags, grlStats, monthState, observerStats, plannedMeetings, termYearOf, termYears } from './rules'
+import { buildCtx, classifyGrl, computeFlags, grlStats, monthState, observerStats, plannedMeetings, termRange, termYearOf, termYears } from './rules'
 import { buildRoster, type ParsedMeeting } from './members'
 import { buildSignups, colLetter, sheetCellLink } from './signups'
-import { matchEvent, nameVariants, pptxLines, eventDate } from './events'
+import { eventDate, pptxSlides, projectsFrom, type Deck } from './events'
 import type { Attendance, Meeting, PersonLite } from './types'
 
 // Synthetic fixture mirroring the real 10th-meeting quirks (no real names: the repo is public).
@@ -200,37 +200,42 @@ describe('event participation', () => {
     { id: 'p', name: 'Priscilla Goh Li Ting' }, { id: 's', name: 'Chong Kai Wen' }, { id: 'w', name: 'Lim Jia En' },
     { id: 'k', name: 'Koh Jia En' }, { id: 'j', name: 'Ong Jun Hao', nick: 'Marcus' }, { id: 't', name: 'Teo Yixin' },
   ]
-  const v = nameVariants(people)
-  const hits = matchEvent({ id: 'x', name: 'PULSE', date: null, files: [], lines: ['Project IC: Priscilla', 'Logistics: Kai Wen, Marcus', 'Jia En to help', 'Food by Teo family'] }, v)
-  it('finds unique first names, given-name pairs and nicknames; marks IC', () => {
-    expect(hits.get('p')).toMatchObject({ ic: true })
-    expect(hits.get('s')).toMatchObject({ ic: false })
-    expect(hits.has('j')).toBe(true)
+  const b = (lines: string[], size = 1800, title = false) => ({ lines, size, title })
+  const nov: Deck = {
+    name: 'Nov Monthly Meeting', slides: [
+      { blocks: [b(['CHAPTER 05: OUR PROJECTS'], 4000, true)] }, // divider
+      { blocks: [b(['CHAPTER 05: OUR PROJECTS']), b(['Drone Discovery Workshop'], 6000), b(['Priscilla, Kai Wen, Jia En & Marcus'], 2400), b(['SIGN UPS ARE FULL!'], 3600), b(['Date: Saturday, 31 October 2026', 'Venue: PLKCC Hall 1'])] },
+      { blocks: [b(['Budget'], 5000), b(['Priscilla'], 2000)] },  // supporting slide, same chapter
+      { blocks: [b(['CHAPTER 06: ANY OTHER MATTERS']), b(['Bus fares'], 5000), b(['Priscilla'])] },
+    ],
+  }
+  const dec: Deck = { name: 'Dec Monthly Meeting', slides: [{ blocks: [b(['CHAPTER 05: OUR PROJECTS']), b(['Drone Discovery Workshop'], 6000, true), b(['Teo Yixin'])] }] }
+  const projects = projectsFrom([nov, dec], people)
+  it('reads each project slide: title = event, names box = people in charge; merges across months', () => {
+    expect(projects.map(p => p.name)).toEqual(['Drone Discovery Workshop'])
+    const p = projects[0]
+    expect(p.date).toBe('2026-10-31')
+    expect([...p.people.keys()].sort()).toEqual(['j', 'p', 's', 't'])
+    expect(p.decks).toEqual(['Nov Monthly Meeting', 'Dec Monthly Meeting'])
   })
-  it('never matches a shared part ("Jia En") or a surname alone ("Teo")', () => {
-    expect(hits.has('w') || hits.has('k')).toBe(false)
-    expect(hits.has('t')).toBe(false)
-  })
-  it('avoids common false matches in Singapore names and slide words', () => {
-    const others = nameVariants([
-      { id: 'a', name: 'Lim Wei Ming' }, { id: 'b', name: 'April Tan' }, { id: 'c', name: 'Rajesh Kumar' },
-      { id: 'd', name: 'Grace Ong' }, { id: 'e', name: 'Muhammad Hafiz Bin Ismail' }, { id: 'f', name: 'Nur Aisyah Binte Ahmad' },
-    ])
-    const none = matchEvent({ id: 'y', name: 'x', date: null, files: [], lines: ['Mr Tan Wei Ming', '4 April 2026', 'Kumar Catering', 'Grace period', 'Muhammad Hafiz Bin Rahman', 'Siti Binte Ahmad'] }, others)
-    expect([...none.keys()]).toEqual([])
-    const some = matchEvent({ id: 'z', name: 'x', date: null, files: [], lines: ['IC:', 'Hafiz Bin Ismail', 'Emcee: Wei Ming'] }, others)
-    expect(some.get('e')).toMatchObject({ ic: true })
-    expect(some.has('a')).toBe(true)
+  it('flags names that fit more than one person instead of guessing', () => {
+    expect(projects[0].unmatched).toEqual(['Jia En (more than one person)'])
   })
   it('reads event dates', () => {
     expect(eventDate('Drone Workshop', ['Date: Saturday, 31 October 2026'])).toBe('2026-10-31')
     expect(eventDate('PULSE 16/01/2027', [])).toBe('2027-01-16')
   })
-  it('reads pptx slide text', async () => {
+  it('reads pptx slides with text boxes, sizes and titles', async () => {
     const { zipSync, strToU8 } = await import('fflate')
-    const xml = (t: string) => strToU8(`<p:sld><a:p><a:r><a:t>${t}</a:t></a:r></a:p></p:sld>`)
-    const zip = zipSync({ 'ppt/slides/slide2.xml': xml('Second'), 'ppt/slides/slide1.xml': xml('First &amp; one') })
-    expect(await pptxLines(zip.buffer as ArrayBuffer)).toEqual(['First & one', 'Second'])
+    const sp = (text: string, extra = '') => `<p:sp>${extra}<p:txBody><a:p><a:r><a:rPr sz="2400"/><a:t>${text}</a:t></a:r></a:p></p:txBody></p:sp>`
+    const slide = (body: string) => strToU8(`<p:sld><p:cSld><p:spTree>${body}</p:spTree></p:cSld></p:sld>`)
+    const zip = zipSync({
+      'ppt/slides/slide2.xml': slide(sp('Second')),
+      'ppt/slides/slide1.xml': slide(sp('PULSE', '<p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>') + sp('Fun &amp; games')),
+    })
+    const slides = await pptxSlides(zip.buffer as ArrayBuffer)
+    expect(slides[0].blocks).toEqual([{ lines: ['PULSE'], size: 2400, title: true }, { lines: ['Fun & games'], size: 2400, title: false }])
+    expect(slides[1].blocks[0].lines).toEqual(['Second'])
   })
 })
 
@@ -259,6 +264,13 @@ describe('rules', () => {
     const ms = mtg(['2026-10-01', '2026-11-05'])
     const ctx = buildCtx({ settings: S, people: [person('a', 'Member')], meetings: ms, attendance: att(ms, 'a', ['present', 'absent']) }, '2026-12-03')
     expect(grlStats(ctx.people[0], termYears(S)[1], ctx)).toMatchObject({ H: 2, A: 1, P: 11, allowed: 5, missesLeft: 4, status: 'on_track' })
+  })
+  it('counts the whole term (both years together) against meetings held so far', () => {
+    const ms = mtg([...Y1_DATES, '2026-10-01', '2026-11-05'])
+    const ctx = buildCtx({ settings: S, people: [person('a', 'Member')], meetings: ms, attendance: att(ms, 'a', ['present', 'present', 'present', 'absent', 'present', 'absent', 'absent', 'present', 'absent_apologies', 'absent_apologies']) }, '2026-12-05')
+    // 10 held + 9 still expected (Dec–Sep, no August) = 19; needs 10, so 9 misses allowed; 5 used.
+    expect(grlStats(ctx.people[0], termRange(S), ctx)).toMatchObject({ H: 10, A: 5, P: 19, required: 10, missesLeft: 4, status: 'on_track' })
+    expect(computeFlags(ctx)).toEqual([])
   })
   it('year-1 final uses the 8 actually held; apologies count as absent', () => {
     const ms = mtg(Y1_DATES)

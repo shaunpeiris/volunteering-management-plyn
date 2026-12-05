@@ -118,6 +118,13 @@ button.kpi.on { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blu
 .sev-warn { background: #e8902a; border-color: #e8902a; }
 .sev-info { background: var(--yellow); border-color: var(--yellow); }
 .sev-good { background: var(--green); border-color: var(--green); }
+.months { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.month { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.month-held { background: var(--green-soft); border-color: #cde9d9; }
+.month-none { background: #f3f3ee; color: var(--muted); }
+.month-none b { color: var(--text); }
+.month-pending { background: var(--amber-soft); border-color: #f4dcbc; }
+.month-planned { background: var(--blue-soft); border-color: #dadff4; }
 .filters { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; margin: 12px 0; }
 .filters input { grid-column: 1 / -1; }
 @media (min-width: 900px) { .filters { grid-template-columns: 2fr repeat(4, 1fr); } .filters input { grid-column: auto; } }
