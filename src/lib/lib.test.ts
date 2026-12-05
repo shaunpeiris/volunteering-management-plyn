@@ -277,6 +277,21 @@ describe('event participation', () => {
     expect([...ps[0].people.keys()].sort()).toEqual(['j', 'p', 's'])
     expect([...ps[1].people.keys()]).toEqual(['t'])
   })
+  it('ignores the "‹#›" slide-number placeholder and merges a shorter undated name into the dated event', () => {
+    const oct: Deck = { name: 'Oct', slides: [
+      { blocks: [b(['CHAPTER 05: OUR PROJECTS'], 4000)] },
+      { blocks: [b(['2. Drone Workshop x CAAS'], 6000), b(['‹#›'], 7000)] },   // title slide; the slide number box has the biggest font
+      { blocks: [b(['Build'], 5000), b(['Priscilla, Kai Wen & Marcus']), b(['Date: 31 October 2026'])] },
+    ] }
+    const nov: Deck = { name: 'Nov', slides: [
+      { blocks: [b(['CHAPTER 05: OUR PROJECTS'], 4000)] },
+      { blocks: [b(['Drone Workshop'], 6000), b(['Priscilla, Kai Wen & Marcus'])] },
+    ] }
+    const ps = projectsFrom([oct, nov], people)
+    expect(ps.map(p => p.name)).toEqual(['Drone Workshop x CAAS'])
+    expect(ps[0].aka).toEqual(['Drone Workshop'])
+    expect(ps.flatMap(p => [p.name, ...p.aka]).join()).not.toContain('#')
+  })
   it('matches committee members first, sign-ups only as a fallback', () => {
     const d: Deck = { name: 'Feb', slides: [{ blocks: [b(['CHAPTER 05: OUR PROJECTS']), b(['Games Day'], 6000), b(['Kai Wen, Wei Jie'])] }] }
     const [p] = projectsFrom([d], people, [{ id: 'x', name: 'Ang Kai Wen' }, { id: 'y', name: 'Tan Wei Jie' }])

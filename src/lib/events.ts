@@ -23,6 +23,8 @@ const DIVIDER_RE = /^(chapter\s*\d+\s*[:.\-–]?\s*)?(our|upcoming|on-?going|pas
 // Titles of supporting slides inside a project section, not events themselves.
 const GENERIC_TITLE = /^(budget|statement of accounts?|details|workshop details|event details|overview|timeline|agenda|programme( outline)?|program( outline)?|thank you|q ?& ?a|recap|summary|photos?|sign ?ups? are full!?|we need volunteers.*)$/i
 const NAME_SEP = /\s*(?:,|&|\+|\/|\band\b)\s*/i
+// Page numbers, including Google Slides' slide-number placeholder "‹#›".
+const PAGE_NO = /^(\d+|‹#›|<#>)$/
 
 /**
  * One consistent event name: drop agenda numbering ("3. Hay Dairies"), labels ("Post event: Pickleball Clinic")
@@ -103,11 +105,11 @@ export function projectsFrom(decks: Deck[], people: Person[], fallback: Person[]
       const nameText = new Set(names.map(n => n.line))
       // Title: the slide's title box, else its biggest text, skipping the chapter header and names lines.
       const title = [...slide.blocks].sort((a, b) => Number(b.title) - Number(a.title) || b.size - a.size)
-        .map(b => cleanTitle(b.lines.filter(l => !nameText.has(l) && !CHAPTER_RE.test(l)).join(' ')))
+        .map(b => cleanTitle(b.lines.filter(l => !nameText.has(l) && !CHAPTER_RE.test(l) && !PAGE_NO.test(l.trim())).join(' ')))
         .find(t => t.length >= 3 && t.length <= 80 && !CHAPTER_RE.test(t) && !DIVIDER_RE.test(t) && !GENERIC_TITLE.test(t))
       if (!names.length) {
         // A slide with just a big title (and maybe a page number) introduces a new project.
-        const text = lines.filter(l => !/^\d+$/.test(l.trim()) && !CHAPTER_RE.test(l) && !DIVIDER_RE.test(l))
+        const text = lines.filter(l => !PAGE_NO.test(l.trim()) && !CHAPTER_RE.test(l) && !DIVIDER_RE.test(l))
         if (title && text.length <= 3) current = project(title, deck.name)
         if (current) current.date ??= eventDate(current.name, lines)
         continue
@@ -130,17 +132,31 @@ export function projectsFrom(decks: Deck[], people: Person[], fallback: Person[]
     .sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.name.localeCompare(b.name))
 }
 
-/** Same date and mostly the same people = the same event renamed between decks ("Bouquet Making" / "Flower Arrangement"). */
+/** All words of the shorter name appear in the longer one ("Drone Workshop" / "Drone Workshop x CAAS"). */
+const wordsWithin = (a: string, b: string) => {
+  const [x, y] = [normalise(a).split(' '), normalise(b).split(' ')].sort((m, n) => m.length - n.length)
+  return x.every(w => y.includes(w))
+}
+
+/**
+ * Mostly the same people and either the same date (renamed between decks: "Bouquet Making" / "Flower Arrangement")
+ * or one without a date and a shorter form of the other's name ("Drone Workshop" / "Drone Workshop x CAAS").
+ */
 function mergeRenamed(list: Project[]): Project[] {
   const out: Project[] = []
   for (const p of list) {
-    const twin = p.date && p.people.size ? out.find(o => {
-      if (o.date !== p.date || !o.people.size) return false
+    const twin = p.people.size ? out.find(o => {
+      if (!o.people.size) return false
+      const sameEvent = p.date && o.date ? o.date === p.date : wordsWithin(o.name, p.name)
+      if (!sameEvent) return false
       const shared = [...p.people.keys()].filter(id => o.people.has(id)).length
       return shared / Math.min(o.people.size, p.people.size) >= 0.5
     }) : undefined
     if (!twin) { out.push(p); continue }
-    twin.aka.push(p.name, ...p.aka)
+    // Keep the dated, fuller name as the main one.
+    if (!twin.date && p.date) { twin.aka.push(twin.name); twin.name = p.name; twin.date = p.date }
+    else twin.aka.push(p.name)
+    twin.aka.push(...p.aka)
     p.decks.forEach(d => { if (!twin.decks.includes(d)) twin.decks.push(d) })
     p.people.forEach((line, id) => { if (!twin.people.has(id)) twin.people.set(id, line) })
     p.unmatched.forEach(u => { if (!twin.unmatched.includes(u)) twin.unmatched.push(u) })

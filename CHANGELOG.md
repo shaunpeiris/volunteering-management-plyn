@@ -3,6 +3,10 @@
 Versions follow MAJOR.MINOR.PATCH: **major** = how the app works changes, **minor** = new features, **patch** = fixes and small tweaks.
 The version is shown in the app's sidebar and in Settings.
 
+## 2.2.2 (5 Dec 2026)
+- Events: fixed an event showing as "‹#›" (Google Slides' slide-number placeholder was read as the title).
+- An event named in a shorter form in a later deck without a date (e.g. "Drone Workshop") is combined with the dated event ("Drone Workshop x CAAS") when mostly the same people are in charge.
+
 ## 2.2.1 (5 Dec 2026)
 - Events: a project's **title slide** (e.g. "2. Drone Workshop x CAAS") starts the event, and the detail slides after it ("Build", "Fly", …) count toward it instead of showing as separate events.
 - Fixed: on a computer, the Attendance page could be wider than the screen (the wide table stretched the page). The table now scrolls inside its box.
