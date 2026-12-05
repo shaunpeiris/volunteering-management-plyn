@@ -34,7 +34,8 @@ const PAGE_NO = /^(\d+|‹#›|<#>)$/
 export function cleanTitle(t: string): string {
   let s = t.replace(/\s+/g, ' ').trim()
     .replace(/^(\d{1,2}(\.\d{1,2})*[.)]|[a-z][.)])\s*/i, '')
-    .replace(/^(post|pre)[- ]?event\s*[:\-–]\s*|^(upcoming|on-?going|past|new|recap|update)( project| event)?\s*[:\-–]\s*/i, '')
+    // A label before a colon made only of these words: "Post event:", "Past Event Report:", "Upcoming project –".
+    .replace(/^(?:(?:post|pre|past|upcoming|on-?going|new|recap|update|event|project|report|summary)[- ]?\s*){1,4}[:\-–]\s*/i, '')
     .trim()
   if (s === s.toUpperCase() && /[A-Z]{2}/.test(s) && (s.includes(' ') || s.length > 6))
     s = s.toLowerCase().replace(/(^|[\s(/-])([a-z])/g, (_, p, c) => p + c.toUpperCase())

@@ -3,6 +3,9 @@
 Versions follow MAJOR.MINOR.PATCH: **major** = how the app works changes, **minor** = new features, **patch** = fixes and small tweaks.
 The version is shown in the app's sidebar and in Settings.
 
+## 2.2.6 (5 Dec 2026)
+- Event names: longer labels before the name are removed too ("Past Event Report: Lim Kopi" → "Lim Kopi").
+
 ## 2.2.5 (5 Dec 2026)
 - Events: a near-identical spelling in another deck ("HayDiaries" / "Hay Dairies") is combined into one event when mostly the same people are in charge; the fuller name is shown.
 - A full stop typed instead of a comma in a names box ("Alex. Sam") now counts as two names.
