@@ -69,6 +69,14 @@ describe('minutes parser', () => {
     const xml = '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Ms A B</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Chairman</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>X</w:t></w:r><w:r><w:tab/><w:t>Member</w:t></w:r></w:p>'
     expect(docxXmlToText(xml).split('\n').map(s => s.trim())).toEqual(['Ms A B \tChairman', 'X\tMember', ''].map(s => s.trim()))
   })
+  it('never merges a person into the next line when a role is unknown', () => {
+    const p = parseMinutesText('HELD ON THURSDAY, 5 NOVEMBER 2026\nPRESENT\nMs A Tan Advisor\nMr B Lim Member\nMs C Ng Vice-Chairman (Events)\nPage 1 of 2\nMs D Ho\nKai Wen Member\nRemarks Presenter')
+    expect(p.lines.map(l => [l.name, l.role])).toEqual([['A Tan Advisor', 'Unknown'], ['B Lim', 'Member'], ['C Ng', 'Vice-Chairman'], ['D Ho Kai Wen', 'Member']])
+  })
+  it('reads full or short month names only', () => {
+    expect(parseMinutesText('HELD ON THURSDAY, 5 SEPT 2026').date).toBe('2026-09-05')
+    expect(parseMinutesText('', '10 Decisions 2026.docx').date).toBeNull()
+  })
   it('maps roles to categories', () => {
     expect(roleCat('Auditor')).toBe('kob')
     expect(roleCat('GRM')).toBe('grm')
@@ -78,26 +86,26 @@ describe('minutes parser', () => {
 
 describe('name matching', () => {
   const people = [
-    { id: '1', names: ['Ryan Stoppel'] },
-    { id: '2', names: ['Tay Pei Yun'] },
-    { id: '3', names: ['Shaun Nisal Peiris'] },
-    { id: '4', names: ['Lim En Ru Glenda'] },
+    { id: '1', names: ['Adam Fernandes'] },
+    { id: '2', names: ['Tay Hui Min'] },
+    { id: '3', names: ['Darren Raj Pillai'] },
+    { id: '4', names: ['Ng Wan Ting Rachel'] },
   ]
   it('exact / token-set / fuzzy', () => {
-    expect(matchName('ryan stoppel', people).id).toBe('1')
-    expect(matchName('Stoppel Ryan', people)).toMatchObject({ id: '1', method: 'tokens' })
-    expect(matchName('Ryan Stopel', people)).toMatchObject({ id: '1', method: 'fuzzy' })
+    expect(matchName('adam fernandes', people).id).toBe('1')
+    expect(matchName('Fernandes Adam', people)).toMatchObject({ id: '1', method: 'tokens' })
+    expect(matchName('Adam Fernandez', people)).toMatchObject({ id: '1', method: 'fuzzy' })
   })
   it('never auto-matches different Chinese given names', () => {
-    expect(matchName('Tay Pei Xuan', people).id).toBeNull()
+    expect(matchName('Tay Hui Lin', people).id).toBeNull()
   })
-  it('mostly-matching names auto-match; single words are only suggested', () => {
-    expect(matchName('Shaun', people)).toMatchObject({ id: null, method: 'partial', suggestions: ['3'] })
-    expect(matchName('glenda lim', people)).toMatchObject({ id: '4', method: 'partial' })
-    expect(matchName('Shaun Peiris', people)).toMatchObject({ id: '3', method: 'partial' })
-    expect(matchName('Wang shixuan', [{ id: '9', names: ['Wang Shi Xuan'] }])).toMatchObject({ id: '9', method: 'tokens' })
+  it('mostly-matching names match; single words are only suggested', () => {
+    expect(matchName('Darren', people)).toMatchObject({ id: null, method: 'partial', suggestions: ['3'] })
+    expect(matchName('rachel ng', people)).toMatchObject({ id: '4', method: 'partial' })
+    expect(matchName('Darren Pillai', people)).toMatchObject({ id: '3', method: 'partial' })
+    expect(matchName('Chua huixin', [{ id: '9', names: ['Chua Hui Xin'] }])).toMatchObject({ id: '9', method: 'tokens' })
     // two people fit → ask
-    expect(matchName('Jia Xuan', [{ id: 'a', names: ['Wang Jia Xuan'] }, { id: 'b', names: ['Kong Jia Xuan'] }])).toMatchObject({ id: null, suggestions: ['a', 'b'] })
+    expect(matchName('Jia En', [{ id: 'a', names: ['Lim Jia En'] }, { id: 'b', names: ['Koh Jia En'] }])).toMatchObject({ id: null, suggestions: ['a', 'b'] })
   })
 })
 
@@ -107,8 +115,8 @@ describe('form import', () => {
   const table = [
     H,
     ['DATA BEFORE 2024 DELETED FOR PDPA PURPOSES', '', '', '', '', '', '', '', '', '', '', '', '', ''],
-    ['2-Jan-2024', 'ZELYNN TEST', '91234567', 'z@x.com', 'I want to help out at events (Ad-hoc basis), I want to organise and plan community events (Long-term basis)', 'I agree', 'FALSE', 'FALSE', 'Yes', 'Kim (Add to Ad Hoc Tele)', 'Yes (April 2026)', '', '', ''],
-    ['10/30/2024 11:37:35', 'emma test ', '81234567', 'e@x.com', 'I want to help out at events (Ad-hoc basis)', 'I agree', 'TRUE', 'TRUE', 'Yes ', 'Mingfang (260125)', '', 'Decided not to continue', 'Observer with Serangoon YN - no need to engage further', ''],
+    ['2-Jan-2024', 'JOLENE TEST', '91234567', 'z@x.com', 'I want to help out at events (Ad-hoc basis), I want to organise and plan community events (Long-term basis)', 'I agree', 'FALSE', 'FALSE', 'Yes', 'Sam (Add to Ad Hoc Tele)', 'Yes (April 2026)', '', '', ''],
+    ['10/30/2024 11:37:35', 'amy test ', '81234567', 'e@x.com', 'I want to help out at events (Ad-hoc basis)', 'I agree', 'TRUE', 'TRUE', 'Yes ', 'Alex (260125)', '', 'Decided not to continue', 'Observer with Serangoon YN - no need to engage further', ''],
     ['', 'Scratch', '9', 'In WA GC', '', '', '', '', '', '', '', '', '', ''],
   ]
   const r = parseFormRows(table)
@@ -118,12 +126,12 @@ describe('form import', () => {
   })
   it('cleans legacy columns', () => {
     const [a, b] = r.rows
-    expect(a).toMatchObject({ name: 'Zelynn Test', submittedAt: '2024-01-02', commitment: 'both', stage: 'in_telegram', briefingOn: '2026-04-01', phone: '+6591234567' })
-    expect(b).toMatchObject({ name: 'Emma Test', submittedAt: '2024-10-30', offRamp: 'other_yn', paApproved: true })
-    expect(b.contact).toMatchObject({ by: 'Mingfang', on: '2025-01-26' })
+    expect(a).toMatchObject({ name: 'Jolene Test', submittedAt: '2024-01-02', commitment: 'both', stage: 'in_telegram', briefingOn: '2026-04-01', phone: '+6591234567' })
+    expect(b).toMatchObject({ name: 'Amy Test', submittedAt: '2024-10-30', offRamp: 'other_yn', paApproved: true })
+    expect(b.contact).toMatchObject({ by: 'Alex', on: '2025-01-26' })
   })
   it('parses DDMMYYYY contact dates', () => {
-    expect(parseContactedBy('Kim 23022026')).toMatchObject({ by: 'Kim', on: '2026-02-23' })
+    expect(parseContactedBy('Sam 23022026')).toMatchObject({ by: 'Sam', on: '2026-02-23' })
   })
 })
 
@@ -142,14 +150,14 @@ describe('roster from minutes', () => {
   const line = (name: string, role: string, section: 'present' | 'apologies' = 'present', nick: string | null = null) => ({ section, raw: name, name, nick, role })
   const meeting = (date: string, lines: ReturnType<typeof line>[]): ParsedMeeting => ({ fileId: date, file: `${date}.docx`, date, ordinal: null, lines, staff: [], warnings: [] })
   const r = buildRoster([
-    meeting('2026-11-05', [line('Tan Anqi', 'Member'), line('Bing Xuan Ho', 'Assistant Treasurer', 'apologies')]),
-    meeting('2026-10-01', [line('Tan Anqi', 'Member', 'apologies'), line('Ho Bing Xuan', 'Assistant Treasurer'), line('Old Member', 'Member')]),
-    meeting('2026-12-03', [line('Ho Bing Xuan', 'Auditor'), line('Tan Anqi', 'Member'), line('Tan Anqi', 'Member', 'apologies')]),
+    meeting('2026-11-05', [line('Teo Yixin', 'Member'), line('Kai Wen Goh', 'Assistant Treasurer', 'apologies')]),
+    meeting('2026-10-01', [line('Teo Yixin', 'Member', 'apologies'), line('Goh Kai Wen', 'Assistant Treasurer'), line('Old Member', 'Member')]),
+    meeting('2026-12-03', [line('Goh Kai Wen', 'Auditor'), line('Teo Yixin', 'Member'), line('Teo Yixin', 'Member', 'apologies')]),
   ])
   const byName = (n: string) => r.people.find(p => p.full_name === n)!
   it('same words in any order = same person; latest role wins', () => {
     expect(r.people).toHaveLength(3)
-    expect(byName('Ho Bing Xuan').role_title).toBe('Auditor')
+    expect(byName('Goh Kai Wen').role_title).toBe('Auditor')
   })
   it('expected from first to last listing; later = no longer listed', () => {
     const old = byName('Old Member')
@@ -158,7 +166,7 @@ describe('roster from minutes', () => {
   })
   it('warns when the exact same name is listed twice in one meeting, counts Present', () => {
     expect(r.warnings).toHaveLength(1)
-    const dec = r.attendance.find(a => a.person_id === byName('Tan Anqi').id && a.meeting_id === '2026-12-03')!
+    const dec = r.attendance.find(a => a.person_id === byName('Teo Yixin').id && a.meeting_id === '2026-12-03')!
     expect(dec.status).toBe('present')
   })
 })
@@ -166,9 +174,9 @@ describe('roster from minutes', () => {
 describe('sign-ups', () => {
   const base = parseFormRows([
     ['Timestamp', 'Name', 'Contact number', 'Email', 'Commitment level', 'Personal Data Protection', 'PA VR Form Received & Processed?', 'PA VR Form Passed?', 'Contacted?', 'Contacted by? (+last date of contact)', 'Attended volunteer brief?', 'Conversion'],
-    ['11/15/2025', 'Dan', '91110000', 'd@x.com', 'Long-term basis', 'I agree', 'FALSE', 'FALSE', 'Yes', 'Kim (Add to Ad Hoc Tele)', '', ''],
-    ['12/31/2025', 'Res', '92220000', 'r@x.com', 'Ad-hoc basis, Long-term basis', 'I agree', 'TRUE', 'FALSE', 'Yes', 'Jerome', 'Yes (April 2026)', ''],
-    ['1/7/2026', 'Res Again', '92220000', 'r@x.com', 'Ad-hoc basis, Long-term basis', 'I agree', 'TRUE', 'FALSE', 'Yes (same as above)', 'Jerome', 'Yes (April 2026)', ''],
+    ['11/15/2025', 'Dan', '91110000', 'd@x.com', 'Long-term basis', 'I agree', 'FALSE', 'FALSE', 'Yes', 'Sam (Add to Ad Hoc Tele)', '', ''],
+    ['12/31/2025', 'Res', '92220000', 'r@x.com', 'Ad-hoc basis, Long-term basis', 'I agree', 'TRUE', 'FALSE', 'Yes', 'Alex', 'Yes (April 2026)', ''],
+    ['1/7/2026', 'Res Again', '92220000', 'r@x.com', 'Ad-hoc basis, Long-term basis', 'I agree', 'TRUE', 'FALSE', 'Yes (same as above)', 'Alex', 'Yes (April 2026)', ''],
     ['11/29/2026', 'Nic', '94440000', 'n@x.com', 'Ad-hoc basis only', 'I agree', 'FALSE', 'FALSE', '', '', '', ''],
   ])
   const list = buildSignups(base.rows, S, '2026-12-05', [])
@@ -189,19 +197,30 @@ describe('sign-ups', () => {
 
 describe('event participation', () => {
   const people = [
-    { id: 'e', name: 'Estelle Ho Jia Hui' }, { id: 's', name: 'Bay Sui Yang' }, { id: 'w', name: 'Wang Jia Xuan' },
-    { id: 'k', name: 'Kong Jia Xuan' }, { id: 'j', name: 'Lim Wei Zhi', nick: 'Jerome' }, { id: 't', name: 'Tan Anqi' },
+    { id: 'p', name: 'Priscilla Goh Li Ting' }, { id: 's', name: 'Chong Kai Wen' }, { id: 'w', name: 'Lim Jia En' },
+    { id: 'k', name: 'Koh Jia En' }, { id: 'j', name: 'Ong Jun Hao', nick: 'Marcus' }, { id: 't', name: 'Teo Yixin' },
   ]
   const v = nameVariants(people)
-  const hits = matchEvent({ id: 'x', name: 'PULSE', date: null, files: [], lines: ['Project IC: Estelle', 'Logistics: Sui Yang, Jerome', 'Jia Xuan to help', 'Food by Tan family'] }, v)
+  const hits = matchEvent({ id: 'x', name: 'PULSE', date: null, files: [], lines: ['Project IC: Priscilla', 'Logistics: Kai Wen, Marcus', 'Jia En to help', 'Food by Teo family'] }, v)
   it('finds unique first names, given-name pairs and nicknames; marks IC', () => {
-    expect(hits.get('e')).toMatchObject({ ic: true })
+    expect(hits.get('p')).toMatchObject({ ic: true })
     expect(hits.get('s')).toMatchObject({ ic: false })
     expect(hits.has('j')).toBe(true)
   })
-  it('never matches a shared part ("Jia Xuan") or a surname alone ("Tan")', () => {
+  it('never matches a shared part ("Jia En") or a surname alone ("Teo")', () => {
     expect(hits.has('w') || hits.has('k')).toBe(false)
     expect(hits.has('t')).toBe(false)
+  })
+  it('avoids common false matches in Singapore names and slide words', () => {
+    const others = nameVariants([
+      { id: 'a', name: 'Lim Wei Ming' }, { id: 'b', name: 'April Tan' }, { id: 'c', name: 'Rajesh Kumar' },
+      { id: 'd', name: 'Grace Ong' }, { id: 'e', name: 'Muhammad Hafiz Bin Ismail' }, { id: 'f', name: 'Nur Aisyah Binte Ahmad' },
+    ])
+    const none = matchEvent({ id: 'y', name: 'x', date: null, files: [], lines: ['Mr Tan Wei Ming', '4 April 2026', 'Kumar Catering', 'Grace period', 'Muhammad Hafiz Bin Rahman', 'Siti Binte Ahmad'] }, others)
+    expect([...none.keys()]).toEqual([])
+    const some = matchEvent({ id: 'z', name: 'x', date: null, files: [], lines: ['IC:', 'Hafiz Bin Ismail', 'Emcee: Wei Ming'] }, others)
+    expect(some.get('e')).toMatchObject({ ic: true })
+    expect(some.has('a')).toBe(true)
   })
   it('reads event dates', () => {
     expect(eventDate('Drone Workshop', ['Date: Saturday, 31 October 2026'])).toBe('2026-10-31')
@@ -230,7 +249,8 @@ describe('rules', () => {
   })
   it('full year has 11 meetings; August excluded', () => {
     expect(plannedMeetings('2026-09-30', '2026-09-30', '2027-09-30', new Set(), S)).toBe(11)
-    expect(plannedMeetings('2027-07-01', '2026-09-30', '2027-09-30', new Set(), S)).toBe(2)
+    expect(plannedMeetings('2027-07-08', '2026-09-30', '2027-09-30', new Set(), S)).toBe(2) // Jul + Sep
+    expect(plannedMeetings('2027-07-01', '2026-09-30', '2027-09-30', new Set(), S)).toBe(3) // June minutes still due
   })
   it('P = 11, misses 3/4/5/6 → on track / nudge / at limit / below 50%', () => {
     expect([3, 4, 5, 6].map(m => classifyGrl(m, 11 - Math.ceil(11 * 0.5)))).toEqual(['on_track', 'watch', 'at_limit', 'not_met'])

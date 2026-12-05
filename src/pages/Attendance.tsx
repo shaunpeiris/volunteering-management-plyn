@@ -6,7 +6,7 @@ import { GRL_LABEL, grlStats, isActive, monthState, OBS_LABEL, observerStats, te
 import type { AttStatus, PersonLite } from '../lib/types'
 
 const SYMBOL: Record<AttStatus, [string, string]> = { present: ['●', 'p'], absent_apologies: ['◐', 'awa'], absent: ['○', 'a'], not_expected: ['·', 'ne'] }
-const GROUPS: [string, string][] = [['kob', 'KOBs'], ['grl', 'Members (GRL)'], ['observer', 'Observers'], ['grm', 'Grassroots Members'], ['left', 'No longer listed']]
+const GROUPS: [string, string][] = [['kob', 'KOBs'], ['grl', 'Members (GRL)'], ['observer', 'Observers'], ['grm', 'Grassroots Members'], ['unknown', 'Other roles'], ['left', 'No longer listed']]
 
 export default function Attendance() {
   const { s, ctx, report, cache } = useApp()
@@ -78,7 +78,7 @@ function Meetings({ ty }: { ty: TermYear | null }) {
             </thead>
             <tbody>
               {GROUPS.map(([g, label]) => {
-                const rows = people.filter(p => group(p) === g || (g === 'left' && group(p) === 'unknown')).sort((a, b) => a.full_name.localeCompare(b.full_name))
+                const rows = people.filter(p => group(p) === g || (g === 'unknown' && group(p) === 'staff')).sort((a, b) => a.full_name.localeCompare(b.full_name))
                 if (!rows.length) return null
                 return [
                   <tr key={g} className="group"><td className="sticky">{label}</td><td colSpan={meetings.length + 4} /></tr>,

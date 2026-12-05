@@ -44,8 +44,12 @@ export function monthsBetween(a: string, b: string): string[] {
   return out
 }
 
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
-export const monthIndex = (name: string) => MONTHS.indexOf(name.slice(0, 3).toLowerCase()) + 1
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+/** "Nov", "Sept", "November" → 11. Not "Decisions". */
+export const monthIndex = (name: string) => {
+  const n = name.toLowerCase()
+  return n.length >= 3 ? MONTHS.findIndex(m => m.startsWith(n)) + 1 : 0
+}
 
 export function fmt(d: string | null | undefined, withDay = false): string {
   if (!d) return '—'

@@ -77,7 +77,7 @@ export function parseTimestamp(s: string): string | null {
   return null
 }
 
-/** 'Mingfang (260125)' → 26 Jan 2025; 'Kim 23022026' → 23 Feb 2026; 'Kim (Add to Ad Hoc Tele)' → no date. */
+/** 'Alex (260125)' → 26 Jan 2025; 'Sam 23022026' → 23 Feb 2026; 'Sam (Add to Ad Hoc Tele)' → no date. */
 export function parseContactedBy(s: string): { by: string; on: string | null; note: string } | null {
   const t = s.trim()
   if (!t) return null

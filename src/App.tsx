@@ -8,7 +8,7 @@ import { downloadReport } from './lib/report'
 import { buildCtx, computeFlags, type Ctx, type Flag } from './lib/rules'
 import { loadSettings, persistSettings, type Settings } from './lib/settings'
 import { buildSignups, type Signup } from './lib/signups'
-import { eventsFrom, loadCache, meetingsFrom, syncAll, type Cache } from './lib/sync'
+import { eventsFrom, loadCache, meetingsFrom, saveCache, syncAll, type Cache } from './lib/sync'
 import Attendance from './pages/Attendance'
 import Composer, { type MessageTarget } from './pages/Composer'
 import Home from './pages/Home'
@@ -79,8 +79,10 @@ export default function App() {
     try {
       const next = await syncAll(s, cache, setSyncing)
       setCache(next)
+      const kept = saveCache(next)
       const errs = Object.values(next.errors).length
-      toast(errs ? `Synced with ${errs} problem(s). See the top of Home.` : 'Synced from Google Drive')
+      toast(!kept ? 'Synced, but the browser is out of space: you will need to sync again after closing this tab.'
+        : errs ? `Synced with ${errs} problem(s). See the top of Home.` : 'Synced from Google Drive')
     } catch (e: any) { toast(e.message) }
     setSyncing('')
   }, [s, cache, toast])

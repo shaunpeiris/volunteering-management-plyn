@@ -22,7 +22,7 @@ export default function Composer({ target, onClose }: { target: MessageTarget; o
     const o = p ? observerStats(p, ctx) : null
     return {
       first_name: name.trim(), sender_name: s.name,
-      meetings_attended: p ? (roleCat(p.role_title) === 'observer' ? o!.attended : g!.A) : null,
+      meetings_attended: p ? (roleCat(p.role_title) === 'observer' ? o?.attended : g?.A) ?? null : null,
       meetings_held: g?.H, misses_left: g ? Math.max(0, g.missesLeft) : null,
       next_meeting_date: s.nextMeeting >= ctx.today ? fmt(s.nextMeeting, true) : null,
       next_brief_date: s.nextBrief >= ctx.today ? fmt(s.nextBrief, true) : null,

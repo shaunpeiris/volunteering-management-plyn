@@ -86,9 +86,9 @@ export default function SettingsPage() {
 
       <section className="card stack">
         <h2>Data on this device</h2>
-        <p className="small muted">Synced data is kept in this browser so pages load instantly. It's a copy of what's in Drive; clearing it is safe (just sync again).</p>
+        <p className="small muted">Synced data is a copy of what's in Drive, kept only until this browser is closed. Signing out clears it now; it's safe (just sync again).</p>
         <div className="row">
-          <button className="btn" onClick={() => { clearCache(); location.reload() }}>Clear synced data</button>
+          <button className="btn" onClick={() => { clearCache(); location.reload() }}>Sign out and clear synced data</button>
           <button className="btn danger" onClick={() => { if (confirm('Reset all settings on this device to the defaults?')) { persist({ ...DEFAULT_SETTINGS, name: s.name }); location.reload() } }}>Reset settings</button>
         </div>
         <p className="small muted" style={{ margin: 0 }}>PLYN VM Hub version {APP_VERSION} · <a href="https://github.com/shaunpeiris/volunteering-management-plyn/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">What's new</a></p>

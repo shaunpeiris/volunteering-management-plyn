@@ -16,7 +16,8 @@ const ROLE_PATTERNS: [string, string][] = [
   ['Observer', 'observer'],
   ['Member', 'member|grl'],
 ]
-const ROLE_RES = ROLE_PATTERNS.map(([role, p]) => [role, new RegExp(`^(.*\\S)\\s+(?:${p})$`, 'i')] as const)
+// A role may be followed by a note in brackets: "Vice-Chairman (Events)".
+const ROLE_RES = ROLE_PATTERNS.map(([role, p]) => [role, new RegExp(`^(.*\\S)\\s+(?:${p})(?:\\s*\\([^)]*\\))?$`, 'i')] as const)
 
 export const KOB_TITLES = ['Chairman', 'Vice-Chairman', 'Secretary', 'Assistant Secretary', 'Treasurer', 'Assistant Treasurer', 'Auditor', 'Media and Publicity']
 export const ALL_TITLES = [...KOB_TITLES, 'Member', 'Observer', 'Grassroots Member']
@@ -77,7 +78,7 @@ export function parseMinutesText(text: string, fileName = ''): ParsedMinutes {
   const warnings: string[] = []
   if (headerDate && fileDate && headerDate !== fileDate)
     warnings.push(`The header says ${headerDate} but the file name says ${fileDate}. Check the date.`)
-  if (!headerDate && !fileDate) warnings.push('No meeting date found. Enter it manually.')
+  if (!headerDate && !fileDate) warnings.push('No meeting date found in the file or its name.')
 
   const lines: ParsedLine[] = []
   const staff: string[] = []
@@ -104,7 +105,10 @@ export function parseMinutesText(text: string, fileName = ''): ParsedMinutes {
       continue
     }
     if (!section) continue
+    if (/^(page\s+)?\d+(\s+of\s+\d+)?$/i.test(line)) continue // PDF page numbers
     if (section === 'staff') { staff.push(line); continue }
+    // A new "Mr/Ms …" line is a new person, never the end of the previous name.
+    if (pending && TITLE_RE.test(line)) flush()
     const s = pending ? `${pending} ${line}` : line
     const hit = ROLE_RES.map(([role, re]) => [role, s.match(re)] as const).find(([, m]) => m)
     if (hit) {
@@ -181,6 +185,6 @@ async function extractPdf(buf: ArrayBuffer): Promise<string> {
   }
   const text = out.join('\n')
   // ponytail: no OCR; scanned PDFs are rare, so ask for the .docx instead of shipping tesseract.
-  if (text.replace(/\s/g, '').length < 50) throw new Error('This PDF has no text layer (scanned). Please upload the .docx version.')
+  if (text.replace(/\s/g, '').length < 50) throw new Error('This PDF has no text layer (scanned). Put the .docx or a Google Doc version in the Drive folder instead.')
   return text
 }

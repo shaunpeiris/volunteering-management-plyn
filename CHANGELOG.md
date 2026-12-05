@@ -15,6 +15,8 @@ The app is now a read-only dashboard over Google Drive. The sheet and Drive stay
 - **Download report (.xlsx)** with sign-ups, attendance per term-year, event participation and follow-ups.
 - Removed: the People page, masterlist import, contact logging, snooze/resolve, buddies, the database option.
 - Message templates no longer use emojis.
+- Synced data is kept only for the browser session, so volunteers' details aren't left on a shared computer.
+- Review fixes before release: the minutes parser no longer merges a person into the next line when a role is unrecognised (and ignores page numbers); failed files are retried on the next sync; sign-ups only link to a minutes name on a confident match; stricter event name matching for Singapore names; one follow-up per person; "minutes missing" months count toward the year's expected meetings; no crash outside the term dates.
 
 ## 1.x (3–4 Dec 2026)
 First versions: form and minutes import with a review step, local and Supabase storage, contact log, Google Drive sync.

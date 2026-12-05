@@ -5,14 +5,14 @@ export const normalise = (s: string) =>
 export const tokens = (s: string) => normalise(s).split(' ').filter(Boolean)
 const sortedKey = (s: string) => tokens(s).sort().join(' ')
 
-/** "ZELYNN ANG" / "emma tan yu qi " → "Zelynn Ang" / "Emma Tan Yu Qi". Mixed case is left alone. */
+/** "JOLENE QUEK" / "amy lau hui min " → "Jolene Quek" / "Amy Lau Hui Min". Mixed case is left alone. */
 export function tidyName(s: string): string {
   const t = s.replace(/\s+/g, ' ').trim()
   if (t !== t.toUpperCase() && t !== t.toLowerCase()) return t
   return t.toLowerCase().replace(/(^|[\s(,'-])([a-z])/g, (_, p, c) => p + c.toUpperCase())
 }
 
-/** "Lim Wei Zhi, Jerome" → name "Lim Wei Zhi", nick "Jerome"; "Tan Wei Qiang (Sky)" → nick "Sky". */
+/** "Ong Jun Hao, Marcus" → name "Ong Jun Hao", nick "Marcus"; "Lee Zhi Hao (Leo)" → nick "Leo". */
 export function splitNick(raw: string): { name: string; nick: string | null } {
   const s = raw.replace(/\s+/g, ' ').trim()
   const paren = s.match(/^(.*?)\s*\(([^)]+)\)\s*$/)
@@ -46,7 +46,7 @@ export function jaroWinkler(a: string, b: string): number {
   return jaro + p * 0.1 * (1 - jaro)
 }
 
-/** Same words except at most one near-identical long word ("Stopel"/"Stoppel"). Never "Xuan"/"Yun". */
+/** Same words except at most one near-identical long word ("Fernandes"/"Fernandez"). Never "Min"/"Lin". */
 function fuzzyTokens(a: string[], b: string[]): boolean {
   if (a.length !== b.length || a.length < 2) return false
   const rest = [...b]
@@ -80,7 +80,7 @@ export function matchName(name: string, candidates: Candidate[]): Match {
   const squash = n.replace(/ /g, '')
   return (
     pick('exact', c => normalise(c) === n) ??
-    // same words in any order, or same letters with different spacing ("Wang shixuan" = "Wang Shi Xuan")
+    // same words in any order, or same letters with different spacing ("Chua huixin" = "Chua Hui Xin")
     pick('tokens', c => sortedKey(c) === key || normalise(c).replace(/ /g, '') === squash) ??
     pick('fuzzy', c => fuzzyTokens(toks, tokens(c))) ??
     partial(toks, candidates)
@@ -91,8 +91,8 @@ const tokEq = (a: string, b: string) => a === b || (a.length >= 4 && b.length >=
 
 /**
  * Most of the name matches: every word of the shorter name is in the longer one
- * ("Pranav Krishna" = "Pranav Krishna Prasad", "glenda lim" = "Lim En Ru Glenda").
- * Applied automatically when it's 2+ words and only one person fits; a single word ("Shaun") is only suggested.
+ * ("Arjun Nair" = "Arjun Nair Menon", "rachel ng" = "Ng Wan Ting Rachel").
+ * Applied automatically when it's 2+ words and only one person fits; a single word ("Darren") is only suggested.
  */
 function partial(toks: string[], candidates: Candidate[]): Match {
   const strong = new Set<string>(), weak = new Set<string>()

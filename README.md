@@ -8,7 +8,7 @@ A read-only dashboard for Paya Lebar Youth Network's Volunteer Management team. 
 
 **Live:** https://shaunpeiris.github.io/volunteering-management-plyn/
 
-The app never changes anything in Drive and stores nothing on a server. Update details in the sheet, then **Sync**. Synced data is cached in your browser so pages load instantly.
+The app never changes anything in Drive and stores nothing on a server. Update details in the sheet, then **Sync**. Synced data is kept only for your browser session (it survives page changes and reloads, and is cleared when the browser closes), so volunteers' details aren't left on a shared computer.
 
 > 🔒 This repo is public (GitHub Pages needs that on the free plan). **Never commit personal data**: `.gitignore` blocks `.csv/.xlsx/.pdf/.docx/.pptx`. Keep the sheet and folders shared only with named people ("Restricted"), and keep the Google Cloud app in **Testing** mode with the team added as Test users.
 
@@ -20,13 +20,13 @@ The app never changes anything in Drive and stores nothing on a server. Update d
 5. **Download report (.xlsx)** on Home or Attendance.
 
 ### How attendance is counted
-- Names come straight from the PRESENT / ABSENT WITH APOLOGIES lists. The same words in any order count as the same person ("Ho Bing Xuan" = "Bing Xuan Ho"). Different spellings count as different people.
+- Names come straight from the PRESENT / ABSENT WITH APOLOGIES lists. The same words in any order count as the same person ("Goh Kai Wen" = "Kai Wen Goh"). Different spellings count as different people.
 - Someone counts from the first to the last meeting they're listed in. Not listed in between = absent. Absent with apologies = absent.
 - Months with no minutes by the 7th of the next month count as "no meeting". August is no-meeting by default.
 - GRL/KOB: at least 50% of meetings held per term-year (30 Sep boundary). Observer: 3 meetings within 6 months of their first meeting as Observer (the sheet has no PA approval date).
 
 ### How event participation is found
-Each event = one slide deck in the events folder, or one subfolder of decks. A person counts as involved if the slides contain their full name, nickname, a two-word part of their name nobody else has ("Sui Yang"), or a unique first name of 5+ letters ("Estelle"). Shared parts ("Jia Xuan") and surnames alone are never used. "IC" = the name is on a line mentioning IC, in charge, lead, planning or committee. Hover a tick to see the evidence.
+Each event = one slide deck in the events folder, or one subfolder of decks. A person counts as involved if the slides contain their full name, nickname, a two-word part of their name nobody else has ("Kai Wen"), or a unique first name of 5+ letters ("Priscilla"). Shared parts ("Jia En"), surnames, Malay/Indian name connectors (bin, binte, d/o), very common names (Muhammad, Nur, Kumar…) and words like month names are never used alone, and a partial name is ignored when the word next to it is someone else's surname ("Tan Wei Ming" is not "Lim Wei Ming"). "IC" = the name is on a line mentioning IC, in charge, lead, planning or committee, or under a heading like "IC:". Hover a tick to see the evidence.
 
 ## Settings
 Your name, next meeting / Observers Brief dates (used in messages), the three Drive links, term dates and criteria, message templates. Settings live in your browser.

@@ -66,8 +66,8 @@ export function buildSignups(rows: FormRow[], s: Settings, today: string, member
 export const wantsGrl = (c: Commitment) => c === 'long_term' || c === 'both'
 
 function signupFlag(p: Signup, s: Settings, today: string, members: Member[]): SignupFlag | null {
-  const first = p.rows[0].submittedAt
-  if (first < s.intakeFlagsFrom || p.offRamp || ['observer', 'coffee_chat_done', 'grl'].includes(p.stage)) return null
+  // Uses the latest sign-up, so someone signing up again this term is followed up.
+  if (p.signedUp < s.intakeFlagsFrom || p.offRamp || ['observer', 'coffee_chat_done', 'grl'].includes(p.stage)) return null
   const member = p.memberId ? members.find(m => m.id === p.memberId) : null
   if (member && ['grl', 'kob', 'grm', 'observer'].includes(roleCat(member.role_title))) return null
   const age = daysBetween(p.signedUp, today)

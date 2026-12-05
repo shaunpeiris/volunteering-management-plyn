@@ -42,14 +42,17 @@ export function monthState(month: string, held: Set<string>, s: Settings, today:
 const approxMeeting = (month: string, s: Settings) =>
   s.nextMeeting && ym(s.nextMeeting) === ym(month) ? s.nextMeeting : firstThursday(...(parts(month).slice(0, 2) as [number, number]))
 
-/** Meetings still expected between lower and upper, from the current month on (one a month, minus no-meeting months). */
+/**
+ * Meetings still expected between lower and upper: one a month from the current month on (minus no-meeting
+ * months), plus past months still waiting for minutes (before the 7th of the next month, or marked by you).
+ */
 export function plannedMeetings(today: string, lower: string, upper: string, held: Set<string>, s: Settings): number {
-  const from = today > lower ? today : lower
-  if (from > upper) return 0
-  return monthsBetween(from, upper).filter(m => {
-    if (held.has(ym(m)) || isNoMeetingMonth(m, s)) return false
+  if (lower > upper) return 0
+  return monthsBetween(lower, upper).filter(m => {
     const d = approxMeeting(m, s)
-    return d >= lower && d <= upper
+    if (d < lower || d > upper) return false
+    if (ym(m) >= ym(today)) return !held.has(ym(m)) && !isNoMeetingMonth(m, s)
+    return monthState(m, held, s, today) === 'pending'
   }).length
 }
 
@@ -177,7 +180,9 @@ export function computeFlags(ctx: Ctx): Flag[] {
       if (recent >= 2) push({ code: 'GRM_ACTIVE', severity: 'info', positive: true, template: null, reason: `Present at ${recent} of the last 4 meetings. Consider inviting back as GRL.` })
     }
   }
-  return out.sort((a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity])
+  // One flag per person (the most serious), so counts are people, not flags.
+  const seen = new Set<string>()
+  return out.sort((a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity]).filter(f => !seen.has(f.personId) && !!seen.add(f.personId))
 }
 
 // ── Labels ────────────────────────────────────────────────────────

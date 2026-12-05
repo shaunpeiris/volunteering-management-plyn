@@ -18,7 +18,7 @@ export type Member = PersonLite & { nick: string | null; spellings: string[] }
 const STATUS: Record<ParsedLine['section'], AttStatus> = { present: 'present', apologies: 'absent_apologies', absent: 'absent' }
 
 /**
- * Same person = same words (any order, any spacing): "Ho Bing Xuan" = "Bing Xuan Ho", "MsTan Anqi" = "Tan Anqi".
+ * Same person = same words (any order, any spacing): "Goh Kai Wen" = "Kai Wen Goh", "MsTeo Yixin" = "Teo Yixin".
  * A person is expected from the first to the last meeting they're listed in; not listed in between counts as absent.
  */
 export function buildRoster(input: ParsedMeeting[]) {
@@ -27,7 +27,9 @@ export function buildRoster(input: ParsedMeeting[]) {
   const listings = new Map<string, Map<string, { status: AttStatus; role: string; raw: string }>>()
   const warnings: string[] = []
 
+  const label = (st: AttStatus | ParsedLine['section']) => (st === 'present' ? 'Present' : st === 'absent' ? 'Absent' : 'Apologies')
   for (const m of meetings) {
+    for (const w of m.warnings) warnings.push(`${fmt(m.date)} minutes: ${w}`)
     for (const l of m.lines) {
       const t = tokens(l.name)
       if (!t.length) continue
@@ -44,8 +46,10 @@ export function buildRoster(input: ParsedMeeting[]) {
       const mine = listings.get(p.id)!
       const prev = mine.get(m.date)
       if (prev) {
-        warnings.push(`"${l.name}" is listed twice in the ${fmt(m.date)} minutes (${prev.status === 'present' ? 'Present' : 'Apologies'} and ${l.section === 'present' ? 'Present' : 'Apologies'}). Counted as ${prev.status === 'present' || l.section === 'present' ? 'Present' : 'Apologies'}; check the minutes.`)
-        if (prev.status === 'present') continue
+        // Present wins; otherwise keep the first listing.
+        const keepPrev = prev.status === 'present' || l.section !== 'present'
+        warnings.push(`"${l.name}" is listed twice in the ${fmt(m.date)} minutes (${label(prev.status)} and ${label(l.section)}). Counted as ${keepPrev ? label(prev.status) : 'Present'}; check the minutes.`)
+        if (keepPrev) continue
       }
       mine.set(m.date, { status: STATUS[l.section], role: canonicalTitle(l.role) ?? l.role, raw: l.raw })
     }
@@ -74,8 +78,12 @@ export function buildRoster(input: ParsedMeeting[]) {
   return { people, meetings: meetingRows, attendance, warnings }
 }
 
-/** Link a sign-up name to someone in the minutes, if most of the name matches one person. */
+/**
+ * Link a sign-up to someone in the minutes only on a confident match: same words (any order, spacing),
+ * the minutes name plus nickname ("Koh Mei Ling, Amanda"), or one near-identical word ("Fernandes"/"Fernandez").
+ * Partial names are not linked: a wrong link would put someone else's phone number on a member.
+ */
 export function linkToMember(name: string, members: Member[]): string | null {
   const m = matchName(name, members.map(p => ({ id: p.id, names: [...candidateNames(p), ...(p.nick ? [`${p.full_name} ${p.nick}`] : [])] })))
-  return m.id
+  return m.id && m.method !== 'partial' ? m.id : null
 }

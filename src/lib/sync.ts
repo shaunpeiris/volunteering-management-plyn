@@ -8,6 +8,7 @@ import { extractText, parseMinutesText } from './minutes'
 import type { Settings } from './settings'
 
 export type Cache = {
+  parser: number               // bump PARSER_VERSION to re-read every file after a parsing fix
   syncedAt: string | null
   sheet: { rows: FormRow[]; colOf: Record<string, number>; skipped: number } | null
   minutes: Record<string, { modified: string; name: string; meeting: ParsedMeeting | null; note?: string }>
@@ -15,16 +16,24 @@ export type Cache = {
   events: { id: string; name: string; fileIds: string[] }[]
   errors: { sheet?: string; minutes?: string; events?: string }
 }
-export const EMPTY_CACHE: Cache = { syncedAt: null, sheet: null, minutes: {}, eventFiles: {}, events: [], errors: {} }
+const PARSER_VERSION = 2
+export const EMPTY_CACHE: Cache = { parser: PARSER_VERSION, syncedAt: null, sheet: null, minutes: {}, eventFiles: {}, events: [], errors: {} }
 
+// Session storage: survives page changes and reloads, but is gone when the browser closes,
+// so volunteers' details aren't left readable on a shared computer.
 const KEY = 'plyn-vm-cache'
 export function loadCache(): Cache {
-  try { return { ...EMPTY_CACHE, ...JSON.parse(localStorage.getItem(KEY) ?? 'null') } } catch { return EMPTY_CACHE }
+  try {
+    localStorage.removeItem(KEY) // older versions kept it permanently
+    const c = JSON.parse(sessionStorage.getItem(KEY) ?? 'null')
+    return c && c.parser === PARSER_VERSION ? { ...EMPTY_CACHE, ...c } : EMPTY_CACHE
+  } catch { return EMPTY_CACHE }
 }
-export function saveCache(c: Cache) {
-  try { localStorage.setItem(KEY, JSON.stringify(c)) } catch { /* storage full or private mode: keep in memory for this visit */ }
+/** False when the browser has no room; the data still works until the tab is closed. */
+export function saveCache(c: Cache): boolean {
+  try { sessionStorage.setItem(KEY, JSON.stringify(c)); return true } catch { return false }
 }
-export const clearCache = () => { try { localStorage.removeItem(KEY) } catch { /* ignore */ } }
+export const clearCache = () => { try { sessionStorage.removeItem(KEY); sessionStorage.removeItem('plyn-google-token') } catch { /* ignore */ } }
 
 async function readTables(file: File): Promise<{ name: string; table: unknown[][] }[]> {
   const XLSX = await import('xlsx')
@@ -47,7 +56,8 @@ async function eventFileLines(f: DriveFile, token: string): Promise<string[]> {
 export async function syncAll(s: Settings, prev: Cache, progress: (msg: string) => void): Promise<Cache> {
   progress('Connecting to Google…')
   const token = await googleToken(s.google.clientId)
-  const next: Cache = { ...prev, errors: {} }
+  const next: Cache = { ...prev, parser: PARSER_VERSION, errors: {} }
+  // A failed read is stored with modified: '' so the next sync tries it again.
 
   if (s.google.sheetUrl) {
     try {
@@ -75,7 +85,7 @@ export async function syncAll(s: Settings, prev: Cache, progress: (msg: string) 
             meeting: p.date ? { fileId: f.id, file: f.name, date: p.date, ordinal: p.ordinal, lines: p.lines, staff: p.staff, warnings: p.warnings } : null,
             note: p.date ? undefined : 'No meeting date found in the file or its name.',
           }
-        } catch (e: any) { minutes[f.id] = { modified: f.modifiedTime ?? '', name: f.name, meeting: null, note: e.message } }
+        } catch (e: any) { minutes[f.id] = { modified: '', name: f.name, meeting: null, note: e.message } }
       }
       next.minutes = minutes
     } catch (e: any) { next.errors.minutes = e.message }
@@ -104,7 +114,7 @@ export async function syncAll(s: Settings, prev: Cache, progress: (msg: string) 
         if (old && old.modified === f.modifiedTime) { eventFiles[f.id] = old; continue }
         progress(`Reading event slides ${i + 1} of ${wanted.length}…`)
         try { eventFiles[f.id] = { modified: f.modifiedTime ?? '', name: f.name, lines: await eventFileLines(f, token) } }
-        catch (e: any) { eventFiles[f.id] = { modified: f.modifiedTime ?? '', name: f.name, lines: [], note: e.message } }
+        catch (e: any) { eventFiles[f.id] = { modified: '', name: f.name, lines: [], note: e.message } }
       }
       next.events = events
       next.eventFiles = eventFiles
@@ -112,7 +122,6 @@ export async function syncAll(s: Settings, prev: Cache, progress: (msg: string) 
   }
 
   next.syncedAt = new Date().toISOString()
-  saveCache(next)
   return next
 }
 
