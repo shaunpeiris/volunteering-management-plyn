@@ -292,6 +292,15 @@ describe('event participation', () => {
     expect(ps[0].aka).toEqual(['Drone Workshop'])
     expect(ps.flatMap(p => [p.name, ...p.aka]).join()).not.toContain('#')
   })
+  it('without a title slide, a next slide with the same names box is the same project', () => {
+    const d: Deck = { name: 'Nov', slides: [
+      { blocks: [b(['CHAPTER 05: OUR PROJECTS'], 4000)] },
+      { blocks: [b(['Drone Workshop'], 6000), b(['Priscilla, Kai Wen & Marcus'])] },
+      { blocks: [b(['Fly'], 6000), b(['Priscilla, Kai Wen & Marcus'])] },
+      { blocks: [b(['Games Day'], 6000), b(['Teo Yixin'])] },
+    ] }
+    expect(projectsFrom([d], people).map(p => p.name)).toEqual(['Drone Workshop', 'Games Day'])
+  })
   it('matches committee members first, sign-ups only as a fallback', () => {
     const d: Deck = { name: 'Feb', slides: [{ blocks: [b(['CHAPTER 05: OUR PROJECTS']), b(['Games Day'], 6000), b(['Kai Wen, Wei Jie'])] }] }
     const [p] = projectsFrom([d], people, [{ id: 'x', name: 'Ang Kai Wen' }, { id: 'y', name: 'Tan Wei Jie' }])

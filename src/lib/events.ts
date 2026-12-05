@@ -94,12 +94,14 @@ export function projectsFrom(decks: Deck[], people: Person[], fallback: Person[]
     let chapter = ''
     // The project a title slide ("2. Drone Workshop x CAAS") started; its detail slides ("Build", "Fly") count toward it.
     let current: Project | null = null
+    // The previous names slide: a next slide with the same names box ("Fly" after "Drone Workshop") is the same project.
+    let prev = null as { p: Project; names: string } | null
     for (const slide of deck.slides) {
       const lines = slide.blocks.flatMap(b => b.lines)
       // The heading may be split over two lines in one box ("CHAPTER 05" / "OUR PROJECTS").
       const heads = [...lines, ...slide.blocks.map(b => b.lines.join(' '))].map(l => l.match(CHAPTER_RE)).filter(Boolean) as RegExpMatchArray[]
       const ch = heads.find(m => m[1].trim()) ?? heads[0]
-      if (ch && ch[1] !== chapter) { chapter = ch[1]; current = null }
+      if (ch && ch[1] !== chapter) { chapter = ch[1]; current = null; prev = null }
       if (!/project/i.test(chapter)) continue
       const names = lines.map(l => ({ line: l, parts: namesLine(l, resolve) })).filter(x => x.parts)
       const nameText = new Set(names.map(n => n.line))
@@ -110,13 +112,15 @@ export function projectsFrom(decks: Deck[], people: Person[], fallback: Person[]
       if (!names.length) {
         // A slide with just a big title (and maybe a page number) introduces a new project.
         const text = lines.filter(l => !PAGE_NO.test(l.trim()) && !CHAPTER_RE.test(l) && !DIVIDER_RE.test(l))
-        if (title && text.length <= 3) current = project(title, deck.name)
+        if (title && text.length <= 3) { current = project(title, deck.name); prev = null }
         if (current) current.date ??= eventDate(current.name, lines)
         continue
       }
       // Names slide: belongs to the project its title slide started, else it's a project of its own.
-      const p = current ?? (title ? project(title, deck.name) : null)
+      const namesKey = names.map(n => normalise(n.line)).sort().join('|')
+      const p: Project | null = current ?? (prev?.names === namesKey ? prev.p : title ? project(title, deck.name) : null)
       if (!p) continue
+      prev = { p, names: namesKey }
       p.date ??= eventDate(p.name, lines)
       for (const n of names) for (const r of n.parts!) {
         if (r.id && r.id !== 'ambiguous') { if (!p.people.has(r.id)) p.people.set(r.id, n.line) }

@@ -3,6 +3,9 @@
 Versions follow MAJOR.MINOR.PATCH: **major** = how the app works changes, **minor** = new features, **patch** = fixes and small tweaks.
 The version is shown in the app's sidebar and in Settings.
 
+## 2.2.3 (5 Dec 2026)
+- Events: when a project has no title slide, the next slide with the same names box (e.g. "Fly" after "Drone Workshop") counts toward the same project instead of showing as its own event.
+
 ## 2.2.2 (5 Dec 2026)
 - Events: fixed an event showing as "‹#›" (Google Slides' slide-number placeholder was read as the title).
 - An event named in a shorter form in a later deck without a date (e.g. "Drone Workshop") is combined with the dated event ("Drone Workshop x CAAS") when mostly the same people are in charge.
