@@ -46,8 +46,8 @@ export async function downloadReport(d: { ctx: Ctx; members: Member[]; signups: 
     ['Name', ...d.events.map(e => `${e.name}${e.date ? ` (${e.date})` : ''}`), 'Events in charge of'],
     ...ids.map(id => [people.get(id), ...d.events.map(e => (e.people.has(id) ? 'Yes' : '')), d.events.filter(e => e.people.has(id)).length]),
     [],
-    ['Event', 'Date', 'In charge (from the slide)', 'Names not matched', 'Monthly decks'],
-    ...d.events.map(e => [e.name, e.date ?? '', [...e.people.keys()].map(id => people.get(id) ?? id).join(', '), e.unmatched.join(', '), e.decks.join(', ')]),
+    ['Event', 'Also called', 'Date', 'In charge (from the slide)', 'Names not matched', 'Monthly decks'],
+    ...d.events.map(e => [e.name, e.aka.join(', '), e.date ?? '', [...e.people.keys()].map(id => people.get(id) ?? id).join(', '), e.unmatched.join(', '), e.decks.join(', ')]),
   ])
 
   add('Follow-ups', [

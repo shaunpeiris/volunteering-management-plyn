@@ -175,7 +175,7 @@ function Events() {
             <thead>
               <tr>
                 <th className="sticky">Name</th>
-                {events.map(e => <th key={e.key} title={`${e.name}${e.date ? ` · ${fmt(e.date)}` : ''}\nIn: ${e.decks.join(', ')}`} style={{ minWidth: 90, maxWidth: 140, whiteSpace: 'normal' }}>{e.name}{e.date ? <div className="muted">{fmt(e.date)}</div> : null}</th>)}
+                {events.map(e => <th key={e.key} title={`${e.name}${e.aka.length ? ` (also called ${e.aka.join(', ')})` : ''}${e.date ? ` · ${fmt(e.date)}` : ''}\nIn: ${e.decks.join(', ')}`} style={{ minWidth: 90, maxWidth: 140, whiteSpace: 'normal' }}>{e.name}{e.date ? <div className="muted">{fmt(e.date)}</div> : null}</th>)}
                 <th>Events</th>
               </tr>
             </thead>

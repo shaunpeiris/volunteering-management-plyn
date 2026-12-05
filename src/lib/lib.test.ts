@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS as S } from './settings'
 import { buildCtx, classifyGrl, computeFlags, grlStats, monthState, observerStats, plannedMeetings, termRange, termYearOf, termYears } from './rules'
 import { buildRoster, type ParsedMeeting } from './members'
 import { buildSignups, colLetter, sheetCellLink } from './signups'
-import { eventDate, pptxSlides, projectsFrom, type Deck } from './events'
+import { cleanTitle, eventDate, pptxSlides, projectsFrom, type Deck } from './events'
 import type { Attendance, Meeting, PersonLite } from './types'
 
 // Synthetic fixture mirroring the real 10th-meeting quirks (no real names: the repo is public).
@@ -241,6 +241,20 @@ describe('event participation', () => {
     const [p] = projectsFrom([d], people)
     expect(p).toMatchObject({ name: 'PULSE', date: '2027-01-16' })
     expect([...p.people.keys()].sort()).toEqual(['j', 'p'])
+  })
+  it('cleans event names and merges repeats across decks', () => {
+    expect(cleanTitle('3. Hay Dairies')).toBe('Hay Dairies')
+    expect(cleanTitle('Post event: Pickleball Clinic')).toBe('Pickleball Clinic')
+    expect(cleanTitle('SIGN LANGUAGE WORKSHOP')).toBe('Sign Language Workshop')
+    expect(cleanTitle('KCUTS')).toBe('KCUTS')
+    expect(cleanTitle('2026 Flagship Carnival')).toBe('2026 Flagship Carnival')
+    const slide = (title: string, names: string, date = '') => ({ blocks: [b(['CHAPTER 05: OUR PROJECTS']), b([title], 6000), b([names]), ...(date ? [b([`Date: ${date}`])] : [])] })
+    const ps = projectsFrom([
+      { name: 'May', slides: [slide('4. Hay Dairies', 'Priscilla'), slide('Bouquet Making Workshop', 'Priscilla, Marcus', '23 May 2026')] },
+      { name: 'Jun', slides: [slide('5. Hay Dairies', 'Kai Wen'), slide('Flower Arrangement Workshop', 'Marcus, Priscilla', '23 May 2026')] },
+    ], people)
+    expect(ps.map(p => [p.name, p.aka])).toEqual([['Bouquet Making Workshop', ['Flower Arrangement Workshop']], ['Hay Dairies', []]])
+    expect([...ps[1].people.keys()].sort()).toEqual(['p', 's'])
   })
   it('matches committee members first, sign-ups only as a fallback', () => {
     const d: Deck = { name: 'Feb', slides: [{ blocks: [b(['CHAPTER 05: OUR PROJECTS']), b(['Games Day'], 6000), b(['Kai Wen, Wei Jie'])] }] }

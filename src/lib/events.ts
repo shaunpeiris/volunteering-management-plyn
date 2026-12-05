@@ -11,6 +11,7 @@ export type Person = { id: string; name: string; nick?: string | null }
 export type Project = {
   key: string
   name: string
+  aka: string[]                    // other names the same event had in other decks
   date: string | null
   decks: string[]                  // monthly decks it appears in
   people: Map<string, string>      // person id → the names line it came from
@@ -22,6 +23,20 @@ const DIVIDER_RE = /^(chapter\s*\d+\s*[:.\-–]?\s*)?(our|upcoming|on-?going|pas
 // Titles of supporting slides inside a project section, not events themselves.
 const GENERIC_TITLE = /^(budget|statement of accounts?|details|workshop details|event details|overview|timeline|agenda|programme( outline)?|program( outline)?|thank you|q ?& ?a|recap|summary|photos?|sign ?ups? are full!?|we need volunteers.*)$/i
 const NAME_SEP = /\s*(?:,|&|\+|\/|\band\b)\s*/i
+
+/**
+ * One consistent event name: drop agenda numbering ("3. Hay Dairies"), labels ("Post event: Pickleball Clinic")
+ * and ALL CAPS ("SIGN LANGUAGE WORKSHOP" → "Sign Language Workshop"; short acronyms like "KCUTS" stay).
+ */
+export function cleanTitle(t: string): string {
+  let s = t.replace(/\s+/g, ' ').trim()
+    .replace(/^(\d{1,2}(\.\d{1,2})*[.)]|[a-z][.)])\s*/i, '')
+    .replace(/^(post|pre)[- ]?event\s*[:\-–]\s*|^(upcoming|on-?going|past|new|recap|update)( project| event)?\s*[:\-–]\s*/i, '')
+    .trim()
+  if (s === s.toUpperCase() && /[A-Z]{2}/.test(s) && (s.includes(' ') || s.length > 6))
+    s = s.toLowerCase().replace(/(^|[\s(/-])([a-z])/g, (_, p, c) => p + c.toUpperCase())
+  return s
+}
 const NAME_PART = /^[A-Za-z][A-Za-z.'’-]*(?: [A-Za-z][A-Za-z.'’-]*){0,3}$/
 
 /** Matches a written name ("Kai Wen", "Priscilla", "Marcus") to exactly one person in the list, if possible. */
@@ -80,11 +95,11 @@ export function projectsFrom(decks: Deck[], people: Person[], fallback: Person[]
       const nameText = new Set(names.map(n => n.line))
       // Title: the slide's title box, else its biggest text, skipping the chapter header and names lines.
       const title = [...slide.blocks].sort((a, b) => Number(b.title) - Number(a.title) || b.size - a.size)
-        .map(b => b.lines.filter(l => !nameText.has(l) && !CHAPTER_RE.test(l)).join(' ').trim())
+        .map(b => cleanTitle(b.lines.filter(l => !nameText.has(l) && !CHAPTER_RE.test(l)).join(' ')))
         .find(t => t.length >= 3 && t.length <= 80 && !CHAPTER_RE.test(t) && !DIVIDER_RE.test(t) && !GENERIC_TITLE.test(t))
       if (!title) continue
       const key = normalise(title)
-      const p: Project = projects.get(key) ?? { key, name: title, date: null, decks: [], people: new Map(), unmatched: [] }
+      const p: Project = projects.get(key) ?? { key, name: title, aka: [], date: null, decks: [], people: new Map(), unmatched: [] }
       p.date ??= eventDate(title, lines)
       if (!p.decks.includes(deck.name)) p.decks.push(deck.name)
       for (const n of names) for (const r of n.parts!) {
@@ -97,7 +112,26 @@ export function projectsFrom(decks: Deck[], people: Person[], fallback: Person[]
       projects.set(key, p)
     }
   }
-  return [...projects.values()].sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.name.localeCompare(b.name))
+  return mergeRenamed([...projects.values()])
+    .sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.name.localeCompare(b.name))
+}
+
+/** Same date and mostly the same people = the same event renamed between decks ("Bouquet Making" / "Flower Arrangement"). */
+function mergeRenamed(list: Project[]): Project[] {
+  const out: Project[] = []
+  for (const p of list) {
+    const twin = p.date && p.people.size ? out.find(o => {
+      if (o.date !== p.date || !o.people.size) return false
+      const shared = [...p.people.keys()].filter(id => o.people.has(id)).length
+      return shared / Math.min(o.people.size, p.people.size) >= 0.5
+    }) : undefined
+    if (!twin) { out.push(p); continue }
+    twin.aka.push(p.name, ...p.aka)
+    p.decks.forEach(d => { if (!twin.decks.includes(d)) twin.decks.push(d) })
+    p.people.forEach((line, id) => { if (!twin.people.has(id)) twin.people.set(id, line) })
+    p.unmatched.forEach(u => { if (!twin.unmatched.includes(u)) twin.unmatched.push(u) })
+  }
+  return out
 }
 
 /** Event date from the title, else the slide ("Date: Saturday, 31 October 2026"), else null. */

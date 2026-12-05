@@ -71,7 +71,7 @@ export default function PersonModal({ ref_, onClose }: { ref_: PersonRef; onClos
         {!myEvents.length && <p className="small muted" style={{ margin: 0 }}>Not named on any project slide.</p>}
         {myEvents.map(e => (
           <div key={e.key} className="small" style={{ marginBottom: 6 }}>
-            <b>{e.name}</b>{e.date ? ` · ${fmt(e.date)}` : ''}
+            <b>{e.name}</b>{e.date ? ` · ${fmt(e.date)}` : ''}{e.aka.length ? <span className="muted"> (also called {e.aka.join(', ')})</span> : null}
             <div className="muted">Named on the slide: {e.people.get(personKey)}</div>
           </div>
         ))}

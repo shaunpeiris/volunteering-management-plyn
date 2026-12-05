@@ -3,6 +3,10 @@
 Versions follow MAJOR.MINOR.PATCH: **major** = how the app works changes, **minor** = new features, **patch** = fixes and small tweaks.
 The version is shown in the app's sidebar and in Settings.
 
+## 2.1.3 (5 Dec 2026)
+- Event names are cleaned before combining: agenda numbers ("3. Hay Dairies"), labels ("Post event: …") and ALL CAPS are removed, so the same event from different monthly decks shows once.
+- Events with the same date and mostly the same people are combined (an event renamed between decks), with the other name shown as "also called".
+
 ## 2.1.2 (5 Dec 2026)
 - Home splits attendance into **"Attendance concerns"** and **"Ready for the next step"** (Observers ready for a coffee chat, Grassroots Members attending again), so good news isn't mixed in with problems.
 - Clearer wording: "Completed the 3 Observer meetings (attended 4)" instead of "4 of 3".
